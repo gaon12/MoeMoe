@@ -6,6 +6,7 @@ import {
   UserImageStoreError,
   getUserImageFingerprint,
   getRandomUserImageOffset,
+  isStoredUserImage,
   validateUserImageCandidate,
   type UserImageCandidate,
 } from "./userImageStore.ts";
@@ -69,5 +70,32 @@ describe("user image validation", () => {
     expect(getUserImageFingerprint(candidate({ lastModified: 124 }))).not.toBe(
       getUserImageFingerprint(candidate()),
     );
+  });
+});
+
+describe("isStoredUserImage", () => {
+  const valid = {
+    id: "a",
+    name: "a.png",
+    type: "image/png",
+    size: 10,
+    width: 100,
+    height: 50,
+    createdAt: 1,
+    lastModified: 1,
+    fingerprint: "a\u000010\u00001",
+    blob: new Blob(["x"], { type: "image/png" }),
+  };
+
+  it("accepts a complete record", () => {
+    expect(isStoredUserImage(valid)).toBe(true);
+  });
+
+  it("rejects records a malformed write could leave behind", () => {
+    expect(isStoredUserImage(null)).toBe(false);
+    expect(isStoredUserImage({ ...valid, blob: "not a blob" })).toBe(false);
+    expect(isStoredUserImage({ ...valid, width: 0 })).toBe(false);
+    expect(isStoredUserImage({ ...valid, height: Number.NaN })).toBe(false);
+    expect(isStoredUserImage({ ...valid, id: 1 })).toBe(false);
   });
 });

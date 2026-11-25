@@ -1,4 +1,5 @@
 import type { AnimeImage, ImageDimensions } from "../types/image.ts";
+import { isPositiveNumber, isRecord } from "../utils/typeGuards.ts";
 
 const DATABASE_NAME = "moemoe-user-images";
 const DATABASE_VERSION = 1;
@@ -58,6 +59,28 @@ interface StoredUserImage {
   lastModified: number;
   fingerprint: string;
   blob: Blob;
+}
+
+/**
+ * Checks a record read back from IndexedDB. The database belongs to this
+ * origin, but anything running on it (another tab on an older build, a
+ * browser extension, devtools) can write to it, and a malformed record must
+ * not reach `URL.createObjectURL` or the dimension maths.
+ */
+function isStoredUserImage(value: unknown): value is StoredUserImage {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.type === "string" &&
+    typeof value.fingerprint === "string" &&
+    typeof value.size === "number" &&
+    typeof value.createdAt === "number" &&
+    typeof value.lastModified === "number" &&
+    isPositiveNumber(value.width) &&
+    isPositiveNumber(value.height) &&
+    value.blob instanceof Blob
+  );
 }
 
 interface UserImageCandidate {
@@ -240,13 +263,13 @@ async function listUserImages(): Promise<StoredUserImage[]> {
   const database = await openDatabase();
   try {
     const transaction = database.transaction(STORE_NAME, "readonly");
-    const images = await requestResult(
-      transaction.objectStore(STORE_NAME).getAll() as IDBRequest<
-        StoredUserImage[]
-      >,
+    const records: unknown[] = await requestResult(
+      transaction.objectStore(STORE_NAME).getAll(),
     );
     await transactionDone(transaction);
-    return images.sort((a, b) => b.createdAt - a.createdAt);
+    return records
+      .filter(isStoredUserImage)
+      .sort((a, b) => b.createdAt - a.createdAt);
   } finally {
     closeDatabase(database);
   }
@@ -294,7 +317,14 @@ async function getUserImageAtOffset(offset: number): Promise<StoredUserImage> {
           cursor.advance(offset);
           return;
         }
-        resolve(cursor.value as StoredUserImage);
+        const value: unknown = cursor.value;
+        if (isStoredUserImage(value)) {
+          resolve(value);
+          return;
+        }
+        reject(
+          new UserImageStoreError("empty", "A stored user image is malformed"),
+        );
       };
     });
     await transactionDone(transaction);
@@ -456,6 +486,7 @@ export {
   getRandomUserImageOffset,
   getUserImageFingerprint,
   getUserImageObjectUrl,
+  isStoredUserImage,
   listUserImages,
   MAX_USER_IMAGE_BYTES,
   MAX_USER_IMAGE_COUNT,

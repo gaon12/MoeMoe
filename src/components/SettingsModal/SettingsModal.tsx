@@ -9,12 +9,15 @@ import {
 import { useTranslation } from "react-i18next";
 import { useApp } from "../../contexts/useApp.ts";
 import {
-  type ThemeMode,
-  type Language,
+  AM_PM_POSITIONS,
+  AM_PM_STYLES,
+  LANGUAGES,
+  THEME_MODES,
   type AppSettings,
   type UiVisibilitySettings,
   defaultSettings,
 } from "../../types/settings.ts";
+import { isOneOf } from "../../utils/typeGuards.ts";
 import {
   createSettingsExport,
   MAX_SETTINGS_IMPORT_BYTES,
@@ -114,11 +117,17 @@ export const SettingsModal = () => {
   const fieldHandlers = useMemo(
     () => ({
       language: (event: React.ChangeEvent<HTMLSelectElement>) => {
-        const language = event.target.value as Language;
+        const language = event.target.value;
+        if (!isOneOf(language, LANGUAGES)) {
+          return;
+        }
         setLocalSettings((previous) => ({ ...previous, language }));
       },
       theme: (event: React.ChangeEvent<HTMLSelectElement>) => {
-        const theme = event.target.value as ThemeMode;
+        const theme = event.target.value;
+        if (!isOneOf(theme, THEME_MODES)) {
+          return;
+        }
         setLocalSettings((previous) => ({ ...previous, theme }));
       },
       showSeconds: (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -134,11 +143,17 @@ export const SettingsModal = () => {
         setLocalSettings((previous) => ({ ...previous, showAmPm }));
       },
       amPmStyle: (event: React.ChangeEvent<HTMLSelectElement>) => {
-        const amPmStyle = event.target.value as AppSettings["amPmStyle"];
+        const amPmStyle = event.target.value;
+        if (!isOneOf(amPmStyle, AM_PM_STYLES)) {
+          return;
+        }
         setLocalSettings((previous) => ({ ...previous, amPmStyle }));
       },
       amPmPosition: (event: React.ChangeEvent<HTMLSelectElement>) => {
-        const amPmPosition = event.target.value as AppSettings["amPmPosition"];
+        const amPmPosition = event.target.value;
+        if (!isOneOf(amPmPosition, AM_PM_POSITIONS)) {
+          return;
+        }
         setLocalSettings((previous) => ({ ...previous, amPmPosition }));
       },
       autoUpdate: (event: React.ChangeEvent<HTMLInputElement>) => {

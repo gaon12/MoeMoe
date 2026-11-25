@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ALL_IMAGE_SOURCES,
-  type AnimeImage,
-  type ImageSource,
-} from "../types/image.ts";
+import { ALL_IMAGE_SOURCES, type AnimeImage } from "../types/image.ts";
 import {
   createWallpaperFeedback,
   type WallpaperAspect,
@@ -11,6 +7,7 @@ import {
   type WallpaperSentiment,
 } from "../utils/wallpaperPreferences.ts";
 import { isSafeHttpsUrl, isSafeRemoteImageUrl } from "../utils/safeUrl.ts";
+import { isOneOf, isPositiveNumber, isRecord } from "../utils/typeGuards.ts";
 import {
   archiveFavorite,
   pruneArchivedFavorites,
@@ -37,123 +34,113 @@ function isSafeRemoteUrl(value: unknown): value is string {
   return isSafeRemoteImageUrl(value);
 }
 
+const VALID_SENTIMENTS: readonly WallpaperSentiment[] = ["liked", "disliked"];
+const VALID_ASPECTS: readonly WallpaperAspect[] = [
+  "landscape",
+  "portrait",
+  "square",
+];
+
+function sanitizeFavorite(item: unknown): AnimeImage[] {
+  // The bundled wallpapers live on this origin, which is plain http under
+  // the dev server; the links below stay HTTPS-only.
+  if (!(isRecord(item) && isSafeRemoteUrl(item.url))) {
+    return [];
+  }
+  const sanitized: AnimeImage = { url: item.url };
+  if (isSafeHttpsUrl(item.proxiedUrl)) {
+    sanitized.proxiedUrl = item.proxiedUrl;
+  }
+  if (isSafeHttpsUrl(item.sourceUrl)) {
+    sanitized.sourceUrl = item.sourceUrl;
+  }
+  if (isSafeHttpsUrl(item.artistHref)) {
+    sanitized.artistHref = item.artistHref;
+  }
+  if (typeof item.animeName === "string") {
+    sanitized.animeName = item.animeName.slice(0, 500);
+  }
+  if (typeof item.artistName === "string") {
+    sanitized.artistName = item.artistName.slice(0, 500);
+  }
+  if (isOneOf(item.source, ALL_IMAGE_SOURCES)) {
+    sanitized.source = item.source;
+  }
+  const { dimensions } = item;
+  if (
+    isRecord(dimensions) &&
+    isPositiveNumber(dimensions.width) &&
+    isPositiveNumber(dimensions.height)
+  ) {
+    sanitized.dimensions = {
+      width: dimensions.width,
+      height: dimensions.height,
+    };
+  }
+  return [sanitized];
+}
+
+function sanitizeFeedbackEntry(item: unknown): WallpaperFeedback[] {
+  if (
+    !(
+      isRecord(item) &&
+      isSafeRemoteUrl(item.url) &&
+      isOneOf(item.sentiment, VALID_SENTIMENTS)
+    )
+  ) {
+    return [];
+  }
+  return [
+    {
+      url: item.url,
+      sentiment: item.sentiment,
+      source: isOneOf(item.source, ALL_IMAGE_SOURCES) ? item.source : undefined,
+      artist:
+        typeof item.artist === "string"
+          ? item.artist.trim().toLocaleLowerCase().slice(0, 200) || undefined
+          : undefined,
+      aspect: isOneOf(item.aspect, VALID_ASPECTS) ? item.aspect : undefined,
+      updatedAt:
+        typeof item.updatedAt === "number" && Number.isFinite(item.updatedAt)
+          ? item.updatedAt
+          : 0,
+    },
+  ];
+}
+
+/** Newest entry per URL, newest first. */
+function dedupeFeedback(entries: WallpaperFeedback[]): WallpaperFeedback[] {
+  const seen = new Set<string>();
+  return entries
+    .slice()
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .filter((entry) => {
+      if (seen.has(entry.url)) {
+        return false;
+      }
+      seen.add(entry.url);
+      return true;
+    });
+}
+
 function sanitizeWallpaperLibrary(value: unknown): WallpaperLibraryData {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return { favorites: [], blockedUrls: [], feedback: [] };
   }
-  const candidate = value as Record<string, unknown>;
-  const favorites = Array.isArray(candidate.favorites)
-    ? candidate.favorites
-        .flatMap((item): AnimeImage[] => {
-          if (!item || typeof item !== "object" || Array.isArray(item)) {
-            return [];
-          }
-          const image = item as Record<string, unknown>;
-          // The bundled wallpapers live on this origin, which is plain http
-          // under the dev server; links below stay HTTPS-only.
-          if (!isSafeRemoteUrl(image.url)) {
-            return [];
-          }
-          const sanitized: AnimeImage = { url: image.url };
-          if (isSafeHttpsUrl(image.proxiedUrl)) {
-            sanitized.proxiedUrl = image.proxiedUrl;
-          }
-          if (isSafeHttpsUrl(image.sourceUrl)) {
-            sanitized.sourceUrl = image.sourceUrl;
-          }
-          if (isSafeHttpsUrl(image.artistHref)) {
-            sanitized.artistHref = image.artistHref;
-          }
-          if (typeof image.animeName === "string") {
-            sanitized.animeName = image.animeName.slice(0, 500);
-          }
-          if (typeof image.artistName === "string") {
-            sanitized.artistName = image.artistName.slice(0, 500);
-          }
-          if (
-            typeof image.source === "string" &&
-            ALL_IMAGE_SOURCES.includes(image.source as ImageSource)
-          ) {
-            sanitized.source = image.source as ImageSource;
-          }
-          if (
-            image.dimensions &&
-            typeof image.dimensions === "object" &&
-            !Array.isArray(image.dimensions)
-          ) {
-            const dimensions = image.dimensions as Record<string, unknown>;
-            if (
-              typeof dimensions.width === "number" &&
-              typeof dimensions.height === "number" &&
-              dimensions.width > 0 &&
-              dimensions.height > 0
-            ) {
-              sanitized.dimensions = {
-                width: dimensions.width,
-                height: dimensions.height,
-              };
-            }
-          }
-          return [sanitized];
-        })
-        .slice(0, MAX_FAVORITES)
+  const favorites = Array.isArray(value.favorites)
+    ? value.favorites.flatMap(sanitizeFavorite).slice(0, MAX_FAVORITES)
     : [];
-  const blockedUrls = Array.isArray(candidate.blockedUrls)
-    ? [...new Set(candidate.blockedUrls.filter(isSafeRemoteUrl))].slice(
+  const blockedUrls = Array.isArray(value.blockedUrls)
+    ? [...new Set(value.blockedUrls.filter(isSafeRemoteUrl))].slice(
         0,
         MAX_BLOCKED_URLS,
       )
     : [];
-  const validSentiments: WallpaperSentiment[] = ["liked", "disliked"];
-  const validAspects: WallpaperAspect[] = ["landscape", "portrait", "square"];
-  const feedback = Array.isArray(candidate.feedback)
-    ? candidate.feedback
-        .flatMap((item): WallpaperFeedback[] => {
-          if (!item || typeof item !== "object" || Array.isArray(item)) {
-            return [];
-          }
-          const entry = item as Record<string, unknown>;
-          if (
-            !(
-              isSafeRemoteUrl(entry.url) &&
-              validSentiments.includes(entry.sentiment as WallpaperSentiment)
-            )
-          ) {
-            return [];
-          }
-          return [
-            {
-              url: entry.url,
-              sentiment: entry.sentiment as WallpaperSentiment,
-              source:
-                typeof entry.source === "string" &&
-                ALL_IMAGE_SOURCES.includes(entry.source as ImageSource)
-                  ? (entry.source as ImageSource)
-                  : undefined,
-              artist:
-                typeof entry.artist === "string"
-                  ? entry.artist.trim().toLocaleLowerCase().slice(0, 200) ||
-                    undefined
-                  : undefined,
-              aspect: validAspects.includes(entry.aspect as WallpaperAspect)
-                ? (entry.aspect as WallpaperAspect)
-                : undefined,
-              updatedAt:
-                typeof entry.updatedAt === "number" &&
-                Number.isFinite(entry.updatedAt)
-                  ? entry.updatedAt
-                  : 0,
-            },
-          ];
-        })
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .filter(
-          (entry, index, entries) =>
-            entries.findIndex(
-              (existingEntry) => existingEntry.url === entry.url,
-            ) === index,
-        )
-        .slice(0, MAX_FEEDBACK)
+  const feedback = Array.isArray(value.feedback)
+    ? dedupeFeedback(value.feedback.flatMap(sanitizeFeedbackEntry)).slice(
+        0,
+        MAX_FEEDBACK,
+      )
     : [];
   return { favorites, blockedUrls, feedback };
 }

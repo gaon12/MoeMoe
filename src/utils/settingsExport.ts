@@ -1,9 +1,6 @@
 import type { AppSettings } from "../types/settings.ts";
-import {
-  hasSettingsFields,
-  isRecord,
-  sanitizeSettings,
-} from "./settingsValidation.ts";
+import { hasSettingsFields, sanitizeSettings } from "./settingsValidation.ts";
+import { isRecord } from "./typeGuards.ts";
 
 const EXPORT_VERSION = 1;
 const MAX_SETTINGS_IMPORT_BYTES = 1_000_000;

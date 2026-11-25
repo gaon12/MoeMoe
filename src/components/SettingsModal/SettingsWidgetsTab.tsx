@@ -1,7 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { useCallback, useId, type Dispatch, type SetStateAction } from "react";
-import type { AppSettings, Widget, WidgetType } from "../../types/settings.ts";
-import type { TemperatureUnit } from "../../utils/temperature.ts";
+import {
+  WIDGET_TYPES,
+  type AppSettings,
+  type Widget,
+  type WidgetType,
+} from "../../types/settings.ts";
+import { TEMPERATURE_UNITS } from "../../utils/temperature.ts";
+import { isOneOf } from "../../utils/typeGuards.ts";
 import {
   clampWidgetPositionPercent,
   MAX_WIDGET_POSITION_PERCENT,
@@ -148,7 +154,10 @@ export const SettingsWidgetsTab = ({
 
   const handleTemperatureUnitChange = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const temperatureUnit = event.currentTarget.value as TemperatureUnit;
+      const temperatureUnit = event.currentTarget.value;
+      if (!isOneOf(temperatureUnit, TEMPERATURE_UNITS)) {
+        return;
+      }
       setLocalSettings((current) => ({ ...current, temperatureUnit }));
     },
     [setLocalSettings],
@@ -174,11 +183,9 @@ export const SettingsWidgetsTab = ({
   const handleWidgetTypeSelect = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
       const { widgetId } = event.currentTarget.dataset;
-      if (widgetId) {
-        handleWidgetTypeChange(
-          widgetId,
-          event.currentTarget.value as WidgetType,
-        );
+      const widgetType = event.currentTarget.value;
+      if (widgetId && isOneOf(widgetType, WIDGET_TYPES)) {
+        handleWidgetTypeChange(widgetId, widgetType);
       }
     },
     [handleWidgetTypeChange],

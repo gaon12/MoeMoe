@@ -1,4 +1,5 @@
 import { getSafeHttpsUrl } from "./safeUrl.ts";
+import { isRecord } from "./typeGuards.ts";
 
 const TIMEZONE_PLACEHOLDER = "{timezone}";
 const EPOCH_MILLISECONDS_THRESHOLD = 100_000_000_000;
@@ -67,10 +68,10 @@ function parseEpoch(value: unknown): number | null {
 }
 
 function parseServerTimePayload(value: unknown): number | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return null;
   }
-  const payload = value as Record<string, unknown>;
+  const payload = value;
 
   for (const key of ["timestamp", "unixtime"] as const) {
     const parsed = parseEpoch(payload[key]);

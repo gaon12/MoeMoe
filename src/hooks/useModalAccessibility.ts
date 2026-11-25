@@ -18,7 +18,9 @@ export function useModalAccessibility(
     if (!isOpen) {
       return;
     }
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const { activeElement } = document;
+    const previouslyFocused =
+      activeElement instanceof HTMLElement ? activeElement : null;
     const container = containerRef.current;
     container?.focus();
 

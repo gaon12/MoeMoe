@@ -14,11 +14,6 @@ interface PrefixedElement extends HTMLElement {
   webkitRequestFullscreen?: () => Promise<void> | void;
 }
 
-/** iOS marks a home-screen launch here rather than through display-mode. */
-interface StandaloneNavigator extends Navigator {
-  standalone?: boolean;
-}
-
 /**
  * What the fullscreen control can actually do here.
  *
@@ -106,8 +101,23 @@ async function exitFullscreen(doc: Document = document): Promise<void> {
 }
 
 /** Whether the page is running installed, outside a browser tab. */
-function isStandaloneDisplay(view: Window = globalThis as unknown as Window) {
-  if ((view.navigator as StandaloneNavigator | undefined)?.standalone) {
+/** The page's window, or undefined outside a browser (tests, workers). */
+function currentWindow(): Window | undefined {
+  return "window" in globalThis ? globalThis.window : undefined;
+}
+
+function isStandaloneDisplay(view: Window | undefined = currentWindow()) {
+  if (!view) {
+    return false;
+  }
+  const { navigator } = view;
+  if (
+    navigator &&
+    "standalone" in navigator &&
+    // iOS marks a home-screen launch here rather than through display-mode;
+    // the `in` check narrows to a navigator that has the field.
+    navigator.standalone === true
+  ) {
     return true;
   }
   return STANDALONE_DISPLAY_QUERIES.some(
@@ -118,7 +128,7 @@ function isStandaloneDisplay(view: Window = globalThis as unknown as Window) {
 function resolveFullscreenCapability(
   element: HTMLElement,
   doc: Document = document,
-  view: Window = globalThis as unknown as Window,
+  view: Window | undefined = currentWindow(),
 ): FullscreenCapability {
   if (isNativeFullscreenAvailable(element, doc)) {
     return "native";

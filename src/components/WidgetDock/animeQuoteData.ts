@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchWithTimeout } from "../../utils/fetchWithTimeout.ts";
+import { isRecord } from "../../utils/typeGuards.ts";
 import type { AnimeQuoteData, AnimeQuoteState } from "./widgetTypes.ts";
 
 const MAX_QUOTE_LENGTH = 500;
@@ -36,10 +37,10 @@ const cleanText = (value: unknown, maximum: number): string =>
 
 function parseAnimeQuoteResponse(value: unknown): AnimeQuoteData | null {
   const candidate = Array.isArray(value) ? value[0] : value;
-  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+  if (!isRecord(candidate)) {
     return null;
   }
-  const entry = candidate as Record<string, unknown>;
+  const entry = candidate;
   const content = cleanText(entry.quote ?? entry.content, MAX_QUOTE_LENGTH);
   if (!content) {
     return null;
