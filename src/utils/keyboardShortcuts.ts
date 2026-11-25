@@ -47,9 +47,88 @@ function carriesLatinMeaning(key: string): boolean {
   return key === " " || LATIN_SHORTCUT_KEY_PATTERN.test(key);
 }
 
+/** Fields where every printable key is text the user is typing. */
+const TEXT_ENTRY_SELECTOR = [
+  "textarea",
+  "select",
+  "[contenteditable]:not([contenteditable='false'])",
+  "[role='textbox']",
+  "[role='combobox']",
+  "[role='searchbox']",
+].join(",");
+
+/** `<input>` types that are pressed or toggled rather than typed into. */
+const NON_TEXT_INPUT_TYPES = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+/** Widgets that move a selection with the arrow keys. */
+const ARROW_NAVIGATION_SELECTOR = [
+  "input[type='range']",
+  "input[type='radio']",
+  "[role='tab']",
+  "[role='tablist']",
+  "[role='menuitem']",
+  "[role='menu']",
+  "[role='option']",
+  "[role='listbox']",
+  "[role='radio']",
+  "[role='slider']",
+].join(",");
+
+/** Keys every focusable control uses to activate itself. */
+const ACTIVATION_KEYS = new Set([" ", "Enter", "Spacebar"]);
+const ARROW_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
 export function isInteractiveShortcutTarget(target: EventTarget | null) {
   return (
     target instanceof Element && Boolean(target.closest(INTERACTIVE_SELECTOR))
+  );
+}
+
+/**
+ * True when the focused element will act on this key itself, so a global
+ * shortcut must leave it alone.
+ *
+ * Merely having focus is not enough. Clicking a toolbar button leaves it
+ * focused, and treating every focused button as "busy" switched all shortcuts
+ * off until the user clicked the background again. A button only claims the
+ * keys that press it; a text field claims everything; a tab list or slider
+ * also claims the arrows it navigates with.
+ */
+export function targetConsumesKey(
+  target: EventTarget | null,
+  key: string,
+): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+
+  if (target instanceof HTMLInputElement) {
+    if (!NON_TEXT_INPUT_TYPES.has(target.type)) {
+      return true;
+    }
+  } else if (target.closest(TEXT_ENTRY_SELECTOR)) {
+    return true;
+  }
+
+  if (!target.closest(INTERACTIVE_SELECTOR)) {
+    return false;
+  }
+
+  if (ACTIVATION_KEYS.has(key)) {
+    return true;
+  }
+  return (
+    ARROW_KEYS.has(key) && Boolean(target.closest(ARROW_NAVIGATION_SELECTOR))
   );
 }
 
@@ -66,7 +145,7 @@ export function shouldIgnoreGlobalShortcut(
     event.metaKey ||
     isSettingsOpen ||
     document.querySelector('[aria-modal="true"]') !== null ||
-    isInteractiveShortcutTarget(event.target)
+    targetConsumesKey(event.target, event.key)
   );
 }
 

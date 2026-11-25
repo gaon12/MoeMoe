@@ -5,6 +5,7 @@ import {
   isInteractiveShortcutTarget,
   resolveGlobalShortcut,
   shouldIgnoreGlobalShortcut,
+  targetConsumesKey,
 } from "./keyboardShortcuts.ts";
 
 describe("global keyboard shortcut guards", () => {
@@ -56,6 +57,54 @@ describe("global keyboard shortcut guards", () => {
         false,
       ),
     ).toBe(true);
+  });
+
+  it("keeps shortcuts working after a toolbar button was clicked", () => {
+    // Clicking leaves the button focused (the dotted focus ring). That used
+    // to switch every shortcut off until the background was clicked.
+    const button = document.createElement("button");
+    document.body.append(button);
+    for (const key of ["r", "f", "s", "p", "ArrowLeft", "ArrowRight"]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true });
+      Object.defineProperty(event, "target", { value: button });
+      expect(shouldIgnoreGlobalShortcut(event, false)).toBe(false);
+    }
+  });
+
+  it("leaves a focused button the keys that press it", () => {
+    const button = document.createElement("button");
+    expect(targetConsumesKey(button, " ")).toBe(true);
+    expect(targetConsumesKey(button, "Enter")).toBe(true);
+    expect(targetConsumesKey(button, "r")).toBe(false);
+    expect(targetConsumesKey(button, "ArrowRight")).toBe(false);
+  });
+
+  it("gives text fields every key", () => {
+    const text = document.createElement("input");
+    const textarea = document.createElement("textarea");
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    for (const field of [text, textarea, editable]) {
+      expect(targetConsumesKey(field, "r")).toBe(true);
+      expect(targetConsumesKey(field, "ArrowLeft")).toBe(true);
+    }
+  });
+
+  it("treats checkboxes as buttons rather than text fields", () => {
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    expect(targetConsumesKey(checkbox, " ")).toBe(true);
+    expect(targetConsumesKey(checkbox, "r")).toBe(false);
+  });
+
+  it("leaves the arrows to widgets that navigate with them", () => {
+    const tab = document.createElement("div");
+    tab.setAttribute("role", "tab");
+    const range = document.createElement("input");
+    range.type = "range";
+    expect(targetConsumesKey(tab, "ArrowRight")).toBe(true);
+    expect(targetConsumesKey(range, "ArrowLeft")).toBe(true);
+    expect(targetConsumesKey(tab, "r")).toBe(false);
   });
 
   it("allows unmodified shortcuts on the page surface", () => {
