@@ -19,6 +19,17 @@ const MAX_JSON_BYTES = 256 * 1024;
 const CONNECT_TIMEOUT_SECONDS = 4;
 const TOTAL_TIMEOUT_SECONDS = 15;
 
+/**
+ * Requests without an Origin header are served so non-browser clients keep
+ * working, and an Origin header can be forged by anything that is not a
+ * browser anyway. The allowlists above stop the proxy from reaching arbitrary
+ * hosts, but not from being used as free bandwidth for those hosts, so every
+ * client address gets a fixed budget per window. A wallpaper session needs a
+ * handful of requests a minute; this leaves generous headroom.
+ */
+const RATE_LIMIT_WINDOW_SECONDS = 60;
+const RATE_LIMIT_MAX_REQUESTS = 60;
+
 const IMAGE_MIME_TYPES = [
     'image/jpeg',
     'image/png',
@@ -198,6 +209,67 @@ function classifyTarget(string $url): ?array
     return ['kind' => 'image', 'maxBytes' => MAX_IMAGE_BYTES];
 }
 
+/**
+ * Count this request against the client's window. Fails open when storage is
+ * unavailable: a broken temp directory must not take the proxy down, and the
+ * host and path allowlists still apply.
+ *
+ * Only REMOTE_ADDR is used. X-Forwarded-For is set by the client unless a
+ * trusted reverse proxy rewrites it, and trusting it would let anyone pick a
+ * fresh identity per request.
+ */
+function isRateLimited(): bool
+{
+    $client = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    if ($client === '') {
+        return false;
+    }
+
+    $directory = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'moemoe-ratelimit';
+    if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+        return false;
+    }
+
+    // Hashed so the directory never holds client addresses in the clear.
+    $path = $directory . DIRECTORY_SEPARATOR . hash('sha256', $client) . '.json';
+    $handle = @fopen($path, 'c+');
+    if ($handle === false) {
+        return false;
+    }
+
+    try {
+        if (!flock($handle, LOCK_EX)) {
+            return false;
+        }
+
+        $now = time();
+        $state = json_decode((string) stream_get_contents($handle), true);
+        $windowStart = is_array($state) && is_int($state['start'] ?? null) ? $state['start'] : $now;
+        $count = is_array($state) && is_int($state['count'] ?? null) ? $state['count'] : 0;
+
+        if ($now - $windowStart >= RATE_LIMIT_WINDOW_SECONDS) {
+            $windowStart = $now;
+            $count = 0;
+        }
+
+        ++$count;
+        ftruncate($handle, 0);
+        rewind($handle);
+        fwrite($handle, (string) json_encode(['start' => $windowStart, 'count' => $count]));
+        fflush($handle);
+
+        if ($count > RATE_LIMIT_MAX_REQUESTS) {
+            header('Retry-After: ' . max(1, RATE_LIMIT_WINDOW_SECONDS - ($now - $windowStart)));
+            return true;
+        }
+
+        return false;
+    } finally {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+}
+
 /** Resolve and pin one public IPv4 address to prevent DNS-rebinding SSRF. */
 function resolvePublicAddress(string $host): ?string
 {
@@ -225,11 +297,15 @@ function resolvePublicAddress(string $host): ?string
     }
 
     foreach ($addresses as $address) {
-        $publicAddress = filter_var(
-            $address,
-            FILTER_VALIDATE_IP,
-            FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
-        );
+        // NO_PRIV_RANGE and NO_RES_RANGE miss carrier-grade NAT
+        // (100.64.0.0/10), benchmarking (198.18.0.0/15) and other
+        // non-routable blocks a cloud host can reach internally. PHP 8.2+
+        // knows the complete IANA list as GLOBAL_RANGE.
+        $flags = FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+        if (defined('FILTER_FLAG_GLOBAL_RANGE')) {
+            $flags |= FILTER_FLAG_GLOBAL_RANGE;
+        }
+        $publicAddress = filter_var($address, FILTER_VALIDATE_IP, $flags);
         if ($publicAddress === false) {
             return null;
         }
@@ -296,6 +372,10 @@ if (!in_array($method, ['GET', 'HEAD'], true)) {
 
 if (!$originAllowed) {
     sendError(403, 'forbidden', $includeBody);
+}
+
+if (isRateLimited()) {
+    sendError(429, 'rate_limited', $includeBody);
 }
 
 $target = $_GET['url'] ?? null;

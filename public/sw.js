@@ -7,7 +7,7 @@
  * match is deleted on activation, so a bump is also how stale entries are
  * evicted.
  */
-const CACHE_NAME = "moemoe-shell-v2";
+const CACHE_NAME = "moemoe-shell-v3";
 
 /** The document to fall back to when a navigation cannot reach the network. */
 const APP_SHELL_URL = "/index.html";
@@ -15,17 +15,49 @@ const APP_SHELL_URL = "/index.html";
 const PRECACHED_URLS = [APP_SHELL_URL, "/manifest.webmanifest", "/favicon.png"];
 
 /**
- * Never cached, in either direction:
+ * Same-origin paths that must always come from the network:
  * - `/api/` is the time and CORS-proxy backend. A stale clock is worse than
  *   no clock, and proxied wallpapers are large and single-use.
- * - Cross-origin responses are wallpapers, weather and geolocation. They are
- *   opaque, individually up to 20 MB, and never requested twice.
+ * - `/version.json` is how the app learns a new build is deployed. Serving it
+ *   from cache would hide every update behind the copy it replaced.
+ * - `/.env` is a deployment record, not something the app reads.
+ */
+function isNetworkOnlyPath(pathname) {
+  return (
+    pathname.startsWith("/api/") ||
+    pathname === "/version.json" ||
+    pathname === "/.env"
+  );
+}
+
+/**
+ * Cross-origin responses are wallpapers, weather and geolocation. They are
+ * opaque, individually up to 20 MB, and never requested twice, so only
+ * same-origin GETs are ever cached.
  */
 function isCacheable(request, url) {
   return (
     request.method === "GET" &&
     url.origin === self.location.origin &&
-    !url.pathname.startsWith("/api/")
+    !isNetworkOnlyPath(url.pathname)
+  );
+}
+
+/**
+ * Only an HTML document may become the offline shell. Opening
+ * `/api/time.php` or a proxied image directly in a tab is also a navigation,
+ * and storing that response under `/index.html` would replace the app with a
+ * JSON blob or a picture the next time the device is offline.
+ */
+function isAppShellResponse(response, url) {
+  const contentType = response.headers.get("Content-Type") ?? "";
+  return (
+    response.ok &&
+    response.type === "basic" &&
+    !response.redirected &&
+    url.origin === self.location.origin &&
+    !isNetworkOnlyPath(url.pathname) &&
+    contentType.toLowerCase().startsWith("text/html")
   );
 }
 
@@ -52,11 +84,11 @@ async function cacheFirst(request) {
  * Navigations go to the network first so a deployed build is picked up as soon
  * as the user is online, and fall back to the cached shell when they are not.
  */
-async function networkFirstForNavigation(request) {
+async function networkFirstForNavigation(request, url) {
   const cache = await caches.open(CACHE_NAME);
   try {
     const response = await fetch(request);
-    if (response.ok) {
+    if (isAppShellResponse(response, url)) {
       await cache.put(APP_SHELL_URL, response.clone());
     }
     return response;
@@ -115,7 +147,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (request.mode === "navigate") {
-    event.respondWith(networkFirstForNavigation(request));
+    // Navigations to the backend (opening an API URL directly) are left to
+    // the browser entirely, so neither their response nor their failure is
+    // ever confused with the app.
+    if (isNetworkOnlyPath(url.pathname)) {
+      return;
+    }
+    event.respondWith(networkFirstForNavigation(request, url));
     return;
   }
 

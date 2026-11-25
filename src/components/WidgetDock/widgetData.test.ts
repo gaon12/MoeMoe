@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  formatCoarseCoordinates,
   formatLocationLocalTime,
   parseIpCoordinates,
   parseReverseGeocodeResponse,
@@ -199,5 +200,19 @@ describe("formatLocationLocalTime", () => {
     );
 
     expect(first).not.toBe(second);
+  });
+});
+
+describe("formatCoarseCoordinates", () => {
+  it("rounds a precise position to about a kilometre", () => {
+    expect(
+      formatCoarseCoordinates({ latitude: 37.566_535, longitude: 126.977_969 }),
+    ).toBe("37.57,126.98");
+  });
+
+  it("keeps negative coordinates and drops trailing zeros", () => {
+    expect(
+      formatCoarseCoordinates({ latitude: -33.8, longitude: -151.2041 }),
+    ).toBe("-33.8,-151.2");
   });
 });

@@ -174,6 +174,19 @@ function useLocationData(shouldFetch: boolean): LocationState {
   return state;
 }
 
+/** Two decimal places is roughly 1.1 km of latitude. */
+const WEATHER_COORDINATE_DECIMALS = 2;
+
+/** Rounds a position to weather precision before it leaves the browser. */
+function formatCoarseCoordinates(coords: {
+  latitude: number;
+  longitude: number;
+}): string {
+  const round = (value: number) =>
+    Number(value.toFixed(WEATHER_COORDINATE_DECIMALS));
+  return `${round(coords.latitude)},${round(coords.longitude)}`;
+}
+
 /**
  * WeatherAPI.com에서 현재 날씨 데이터를 가져오는 함수
  */
@@ -181,7 +194,9 @@ async function fetchWeatherApi(
   coords: { latitude: number; longitude: number },
   apiKey: string,
 ): Promise<WeatherData> {
-  const query = `${coords.latitude},${coords.longitude}`;
+  // Current conditions do not change within a kilometre, and the API key
+  // owner's request log has no reason to hold the viewer's exact position.
+  const query = formatCoarseCoordinates(coords);
   const params = new URLSearchParams({
     key: apiKey,
     q: query,
@@ -658,6 +673,7 @@ async function resolveCoordinates(): Promise<Coordinates> {
 }
 
 export {
+  formatCoarseCoordinates,
   formatLocationLocalTime,
   parseIpCoordinates,
   parseReverseGeocodeResponse,
