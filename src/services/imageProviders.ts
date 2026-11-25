@@ -18,7 +18,7 @@ import {
   withCacheBust,
 } from "./imageApiUtils.ts";
 import { fetchRandomUserImage } from "./userImageStore.ts";
-import { pickBuiltinWallpaper } from "./builtinWallpapers.ts";
+import { pickBuiltinWallpaper, type DayPeriod } from "./builtinWallpapers.ts";
 import { fetchFromMoebooru } from "./moebooruProviders.ts";
 import { formatDanbooruTag } from "./danbooruTags.ts";
 import { isSafeHttpsUrl, isSafeImageUrl } from "../utils/safeUrl.ts";
@@ -616,8 +616,8 @@ let lastBuiltinUrl: string | undefined;
  * origin, so it works when every third-party provider is down -- unlike the
  * random stock photo the fallback used to be.
  */
-function fetchFromBuiltin(): AnimeImage {
-  const image = pickBuiltinWallpaper(lastBuiltinUrl);
+function fetchFromBuiltin(period?: DayPeriod): AnimeImage {
+  const image = pickBuiltinWallpaper({ currentUrl: lastBuiltinUrl, period });
   lastBuiltinUrl = image.url;
   return image;
 }
@@ -647,7 +647,7 @@ export async function fetchRandomImage(
 ): Promise<AnimeImage> {
   let { source } = config;
   const { allowNSFW = false } = config;
-  const { signal } = config;
+  const { signal, dayPeriod } = config;
   const aspect: ImageAspectRequest | undefined = config.aspectPreference
     ? { preference: config.aspectPreference, viewport: config.viewport }
     : undefined;
@@ -725,13 +725,13 @@ export async function fetchRandomImage(
       );
 
     case "moemoe":
-      return validateProviderImage(fetchFromBuiltin(), source);
+      return validateProviderImage(fetchFromBuiltin(dayPeriod), source);
 
     case "user_uploads":
       return validateProviderImage(await fetchRandomUserImage(signal), source);
 
     case "fallback":
-      return validateProviderImage(fetchFromBuiltin(), source);
+      return validateProviderImage(fetchFromBuiltin(dayPeriod), source);
 
     default:
       throw new Error(`Unknown image source: ${source}`);

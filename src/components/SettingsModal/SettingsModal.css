@@ -781,3 +781,29 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Provider health dot beside each image source. */
+.provider-status {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  opacity: 0.45;
+}
+
+.provider-status-ok {
+  background: rgb(63 185 80);
+  opacity: 1;
+}
+
+.provider-status-failing {
+  background: rgb(248 81 73);
+  opacity: 1;
+}
+
+.provider-status-needs-proxy {
+  background: rgb(210 153 34);
+  opacity: 1;
+}

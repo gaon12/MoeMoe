@@ -6,8 +6,10 @@ import {
   buildResponseError,
   getCorsProxyUrl,
   getProxiedImageUrl,
+  ProviderSetupError,
 } from "./imageApiUtils.ts";
 import { isSafeHttpsUrl } from "../utils/safeUrl.ts";
+import { isRecord } from "../utils/typeGuards.ts";
 
 /**
  * Konachan.net and yande.re run Moebooru, which shares one post API.
@@ -66,6 +68,29 @@ function buildMoebooruSearchUrl(
   return `https://${MOEBOORU_SITES[site].host}/post.json?${params.toString()}`;
 }
 
+const optionalString = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+const optionalNumber = (value: unknown): number | undefined =>
+  typeof value === "number" ? value : undefined;
+
+/** Keeps only the typed fields this module reads from a JSON post. */
+function toMoebooruPost(value: unknown): MoebooruPost[] {
+  if (!isRecord(value)) {
+    return [];
+  }
+  return [
+    {
+      id: optionalNumber(value.id),
+      jpeg_url: optionalString(value.jpeg_url),
+      file_url: optionalString(value.file_url),
+      sample_url: optionalString(value.sample_url),
+      width: optionalNumber(value.width),
+      height: optionalNumber(value.height),
+      rating: optionalString(value.rating),
+    },
+  ];
+}
+
 function getPostDimensions(post: MoebooruPost): ImageDimensions | undefined {
   const { width, height } = post;
   return typeof width === "number" &&
@@ -122,9 +147,7 @@ async function fetchFromMoebooru(
   const apiUrl = buildMoebooruSearchUrl(site, allowNsfw);
   const proxy = getCorsProxyUrl();
   if (!proxy) {
-    throw buildDataError(
-      name,
-      apiUrl,
+    throw new ProviderSetupError(
       `${name} does not allow cross-origin requests; configure VITE_FIX_CORS_API_URL to use it`,
     );
   }
@@ -148,7 +171,7 @@ async function fetchFromMoebooru(
   }
 
   const post = Array.isArray(posts)
-    ? chooseMoebooruPost(posts as MoebooruPost[], aspect)
+    ? chooseMoebooruPost(posts.flatMap(toMoebooruPost), aspect)
     : undefined;
   const url = post ? getPostImageUrl(post) : undefined;
   if (!(post && url)) {

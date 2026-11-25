@@ -6,42 +6,33 @@ import {
   LEGACY_POSITION_REFERENCE,
 } from "./widgetPosition.ts";
 import {
+  AM_PM_POSITIONS,
+  AM_PM_STYLES,
   defaultSettings,
+  FAVORITE_CLICK_ACTIONS,
+  IMAGE_ASPECT_PREFERENCES,
+  IMAGE_FIT_MODES,
+  LANGUAGES,
+  LETTERBOX_FILL_MODES,
+  THEME_MODES,
+  WIDGET_TYPES,
   type AppSettings,
   type UiVisibilitySettings,
   type Widget,
   type WidgetType,
 } from "../types/settings.ts";
+import { isOneOf, isRecord, pickOption } from "./typeGuards.ts";
 
-const THEMES = ["light", "dark", "auto"] as const;
-const LANGUAGES = ["ko", "en", "ja"] as const;
-const FIT_MODES = ["cover", "contain"] as const;
-const ASPECT_PREFERENCES = [
-  "any",
-  "screen",
-  "landscape",
-  "portrait",
-  "square",
-] as const;
-const LETTERBOX_MODES = ["blur", "edge-color", "custom", "solid"] as const;
-const FAVORITE_CLICK_ACTIONS = ["apply", "openSource"] as const;
-const AM_PM_POSITIONS = ["before", "after"] as const;
-const AM_PM_STYLES = ["locale", "latin"] as const;
 const SIX_DIGIT_HEX_COLOR_PATTERN = /^#[\da-f]{6}$/i;
-const WIDGET_TYPES: WidgetType[] = [
-  "clock",
-  "weather",
-  "location",
-  "animeQuote",
-  "customText",
-];
 
-const SETTINGS_KEYS = new Set<keyof AppSettings>([
+const SETTINGS_KEYS: ReadonlySet<string> = new Set<keyof AppSettings>([
   "theme",
   "language",
   "fontSize",
   "imageSources",
   "allowNSFW",
+  // biome-ignore lint/security/noSecrets: a settings field name, not a credential.
+  "matchTimeOfDay",
   "imageFitMode",
   "imageAspectPreference",
   "letterboxFillMode",
@@ -63,24 +54,16 @@ const SETTINGS_KEYS = new Set<keyof AppSettings>([
   "customText",
 ]);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 function hasSettingsFields(value: Record<string, unknown>): boolean {
-  return Object.keys(value).some((key) =>
-    SETTINGS_KEYS.has(key as keyof AppSettings),
-  );
+  return Object.keys(value).some((key) => SETTINGS_KEYS.has(key));
 }
 
-function enumValue<const T extends readonly string[]>(
+function enumValue<const T extends string>(
   value: unknown,
-  values: T,
-  fallback: T[number],
-): T[number] {
-  return typeof value === "string" && values.includes(value)
-    ? (value as T[number])
-    : fallback;
+  values: readonly T[],
+  fallback: T,
+): T {
+  return pickOption(value, values, fallback);
 }
 
 function booleanValue(value: unknown, fallback: boolean): boolean {
@@ -137,9 +120,7 @@ function normalizeWidgetType(value: unknown): WidgetType {
   if (value === "quote") {
     return "animeQuote";
   }
-  return typeof value === "string" && WIDGET_TYPES.includes(value as WidgetType)
-    ? (value as WidgetType)
-    : "clock";
+  return pickOption(value, WIDGET_TYPES, "clock");
 }
 
 function sanitizeWidgets(value: unknown, fallback: Widget[]): Widget[] {
@@ -198,10 +179,8 @@ function sanitizeImageSources(
   }
   const unique = [
     ...new Set(
-      value.filter(
-        (source): source is ImageSource =>
-          typeof source === "string" &&
-          ALL_IMAGE_SOURCES.includes(source as ImageSource),
+      value.filter((source): source is ImageSource =>
+        isOneOf(source, ALL_IMAGE_SOURCES),
       ),
     ),
   ];
@@ -220,7 +199,7 @@ function sanitizeSettings(
 ): AppSettings {
   const candidate = isRecord(value) ? value : {};
   return {
-    theme: enumValue(candidate.theme, THEMES, fallback.theme),
+    theme: enumValue(candidate.theme, THEME_MODES, fallback.theme),
     language: enumValue(candidate.language, LANGUAGES, fallback.language),
     fontSize: numberValue(candidate.fontSize, fallback.fontSize, 10, 32),
     imageSources: sanitizeImageSources(
@@ -228,19 +207,23 @@ function sanitizeSettings(
       fallback.imageSources,
     ),
     allowNSFW: booleanValue(candidate.allowNSFW, fallback.allowNSFW),
+    matchTimeOfDay: booleanValue(
+      candidate.matchTimeOfDay,
+      fallback.matchTimeOfDay,
+    ),
     imageFitMode: enumValue(
       candidate.imageFitMode,
-      FIT_MODES,
+      IMAGE_FIT_MODES,
       fallback.imageFitMode,
     ),
     imageAspectPreference: enumValue(
       candidate.imageAspectPreference,
-      ASPECT_PREFERENCES,
+      IMAGE_ASPECT_PREFERENCES,
       fallback.imageAspectPreference,
     ),
     letterboxFillMode: enumValue(
       candidate.letterboxFillMode,
-      LETTERBOX_MODES,
+      LETTERBOX_FILL_MODES,
       fallback.letterboxFillMode,
     ),
     letterboxCustomColor:
@@ -300,4 +283,4 @@ function sanitizeSettings(
   };
 }
 
-export { hasSettingsFields, isRecord, sanitizeSettings };
+export { hasSettingsFields, sanitizeSettings };

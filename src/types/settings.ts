@@ -1,48 +1,58 @@
 import type { ImageSource } from "./image.ts";
 import type { TemperatureUnit } from "../utils/temperature.ts";
 
-/**
- * Theme mode options
+/*
+ * Each option list is the single source of truth for its type: validation of
+ * stored and imported settings, and the settings form's `<select>` handlers,
+ * check values against these lists instead of asserting a type.
  */
-export type ThemeMode = "light" | "dark" | "auto";
 
-/**
- * Language options
- */
-export type Language = "ko" | "en" | "ja";
+export const THEME_MODES = ["light", "dark", "auto"] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
 
-/**
- * Image fit mode options
- */
-export type ImageFitMode = "cover" | "contain";
+export const LANGUAGES = ["ko", "en", "ja"] as const;
+export type Language = (typeof LANGUAGES)[number];
 
-/**
- * Preferred source image aspect before CSS fitting is applied
- */
-export type ImageAspectPreference =
-  | "any"
-  | "screen"
-  | "landscape"
-  | "portrait"
-  | "square";
+export const IMAGE_FIT_MODES = ["cover", "contain"] as const;
+export type ImageFitMode = (typeof IMAGE_FIT_MODES)[number];
 
-/**
- * Letterbox fill mode options (for 'contain' mode)
- */
-export type LetterboxFillMode = "blur" | "edge-color" | "custom" | "solid";
+/** Preferred source image aspect before CSS fitting is applied. */
+export const IMAGE_ASPECT_PREFERENCES = [
+  "any",
+  "screen",
+  "landscape",
+  "portrait",
+  "square",
+] as const;
+export type ImageAspectPreference = (typeof IMAGE_ASPECT_PREFERENCES)[number];
+
+/** Letterbox fill for `contain` mode. */
+export const LETTERBOX_FILL_MODES = [
+  "blur",
+  "edge-color",
+  "custom",
+  "solid",
+] as const;
+export type LetterboxFillMode = (typeof LETTERBOX_FILL_MODES)[number];
 
 /** What clicking a saved wallpaper in the favourites gallery does. */
-export type FavoriteClickAction = "apply" | "openSource";
+export const FAVORITE_CLICK_ACTIONS = ["apply", "openSource"] as const;
+export type FavoriteClickAction = (typeof FAVORITE_CLICK_ACTIONS)[number];
 
-/**
- * Widget types
- */
-export type WidgetType =
-  | "clock"
-  | "weather"
-  | "location"
-  | "animeQuote"
-  | "customText";
+export const AM_PM_POSITIONS = ["before", "after"] as const;
+export type AmPmPosition = (typeof AM_PM_POSITIONS)[number];
+
+export const AM_PM_STYLES = ["locale", "latin"] as const;
+export type AmPmStyle = (typeof AM_PM_STYLES)[number];
+
+export const WIDGET_TYPES = [
+  "clock",
+  "weather",
+  "location",
+  "animeQuote",
+  "customText",
+] as const;
+export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 /**
  * Widget configuration
@@ -95,6 +105,8 @@ export interface AppSettings {
   // Image settings
   imageSources: ImageSource[]; // Multiple sources can be enabled
   allowNSFW: boolean;
+  /** Prefer bundled wallpapers that depict the current time of day. */
+  matchTimeOfDay: boolean;
   imageFitMode: ImageFitMode;
   imageAspectPreference: ImageAspectPreference;
   letterboxFillMode: LetterboxFillMode;
@@ -106,8 +118,8 @@ export interface AppSettings {
   showSeconds: boolean;
   use24Hour: boolean;
   showAmPm: boolean; // Only applies when use24Hour is false
-  amPmPosition: "before" | "after"; // Only applies when showAmPm is true
-  amPmStyle: "locale" | "latin"; // Non-English: locale words vs AM/PM
+  amPmPosition: AmPmPosition; // Only applies when showAmPm is true
+  amPmStyle: AmPmStyle; // Non-English: locale words vs AM/PM
 
   /** Poll the repository for a newer build and reload when one appears. */
   autoUpdate: boolean;
@@ -137,6 +149,7 @@ export const defaultSettings: AppSettings = {
   fontSize: 16,
   imageSources: ["moemoe", "pic_re"],
   allowNSFW: false,
+  matchTimeOfDay: true,
   imageFitMode: "contain",
   imageAspectPreference: "screen",
   letterboxFillMode: "blur",

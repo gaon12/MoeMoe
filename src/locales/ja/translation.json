@@ -116,6 +116,8 @@
       "title": "画像設定",
       "allowNSFW": "NSFWコンテンツを許可",
       "nsfwWarning": "成人向けコンテンツが含まれる場合があります。慎重に選択してください。",
+      "timeOfDay": "MoeMoe オリジナルを時間帯に合わせる",
+      "timeOfDayHint": "朝・昼・夕方・夜のうち、今の時間帯に合うオリジナル壁紙を選び、時間帯が変わると表示中のオリジナル壁紙も切り替えます。",
       "fitMode": "画像フィットモード",
       "fitCover": "画面いっぱい（切り抜き）",
       "fitContain": "画像全体を表示（余白あり）",
@@ -207,6 +209,12 @@
     "autoUpdate": {
       "title": "自動アップデート",
       "description": "30分ごとにプロジェクトのリポジトリを確認し、新しいビルドが公開されたら再読み込みします。"
+    },
+    "providerStatus": {
+      "ok": "正常 · 最終確認 {{time}}",
+      "failing": "{{failures}}回連続で失敗 ({{time}}): {{error}}",
+      "needsProxy": "CORSプロキシが必要です (VITE_FIX_CORS_API_URL)",
+      "unchecked": "このセッションではまだ使用していません"
     }
   },
   "buttons": {

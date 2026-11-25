@@ -6,14 +6,17 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import type {
-  AppSettings,
-  ImageAspectPreference,
-  ImageFitMode,
-  LetterboxFillMode,
+import {
+  FAVORITE_CLICK_ACTIONS,
+  IMAGE_ASPECT_PREFERENCES,
+  IMAGE_FIT_MODES,
+  LETTERBOX_FILL_MODES,
+  type AppSettings,
 } from "../../types/settings.ts";
+import { isOneOf } from "../../utils/typeGuards.ts";
 import { ALL_IMAGE_SOURCES, type ImageSource } from "../../types/image.ts";
 import { UserImageManager } from "./UserImageManager.tsx";
+import { ProviderStatusBadge } from "./ProviderStatusBadge.tsx";
 
 const AUTO_REFRESH_INTERVAL_OPTIONS = ["30", "60", "120", "300", "600"];
 
@@ -133,9 +136,23 @@ export const SettingsImageTab = ({
     [setLocalSettings],
   );
 
+  const handleMatchTimeOfDayChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const matchTimeOfDay = event.currentTarget.checked;
+      setLocalSettings((current) => ({
+        ...current,
+        matchTimeOfDay,
+      }));
+    },
+    [setLocalSettings],
+  );
+
   const handleFitModeChange = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const imageFitMode = event.currentTarget.value as ImageFitMode;
+      const imageFitMode = event.currentTarget.value;
+      if (!isOneOf(imageFitMode, IMAGE_FIT_MODES)) {
+        return;
+      }
       setLocalSettings((current) => ({ ...current, imageFitMode }));
     },
     [setLocalSettings],
@@ -143,8 +160,10 @@ export const SettingsImageTab = ({
 
   const handleAspectPreferenceChange = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const imageAspectPreference = event.currentTarget
-        .value as ImageAspectPreference;
+      const imageAspectPreference = event.currentTarget.value;
+      if (!isOneOf(imageAspectPreference, IMAGE_ASPECT_PREFERENCES)) {
+        return;
+      }
       setLocalSettings((current) => ({ ...current, imageAspectPreference }));
     },
     [setLocalSettings],
@@ -152,7 +171,10 @@ export const SettingsImageTab = ({
 
   const handleLetterboxFillChange = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const letterboxFillMode = event.currentTarget.value as LetterboxFillMode;
+      const letterboxFillMode = event.currentTarget.value;
+      if (!isOneOf(letterboxFillMode, LETTERBOX_FILL_MODES)) {
+        return;
+      }
       setLocalSettings((current) => ({ ...current, letterboxFillMode }));
     },
     [setLocalSettings],
@@ -168,8 +190,10 @@ export const SettingsImageTab = ({
 
   const handleFavoriteClickActionChange = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const favoriteClickAction = event.currentTarget
-        .value as AppSettings["favoriteClickAction"];
+      const favoriteClickAction = event.currentTarget.value;
+      if (!isOneOf(favoriteClickAction, FAVORITE_CLICK_ACTIONS)) {
+        return;
+      }
       setLocalSettings((current) => ({ ...current, favoriteClickAction }));
     },
     [setLocalSettings],
@@ -239,6 +263,7 @@ export const SettingsImageTab = ({
                 >
                   {source.label}
                 </label>
+                <ProviderStatusBadge source={source.value} />
               </div>
             ))}
           </div>
@@ -257,6 +282,30 @@ export const SettingsImageTab = ({
           onImagesAdded={handleUserImagesAdded}
           onLastImageRemoved={handleLastUserImageRemoved}
         />
+
+        <div className="settings-option">
+          <div className="settings-checkbox-group">
+            <input
+              type="checkbox"
+              id={`${idPrefix}-time-of-day`}
+              className="settings-checkbox"
+              checked={localSettings.matchTimeOfDay}
+              onChange={handleMatchTimeOfDayChange}
+            />
+            <label
+              htmlFor={`${idPrefix}-time-of-day`}
+              className="settings-checkbox-label"
+            >
+              {t("settings.image.timeOfDay")}
+            </label>
+          </div>
+          <p className="settings-description">
+            {
+              // biome-ignore lint/security/noSecrets: a translation key, not a credential.
+              t("settings.image.timeOfDayHint")
+            }
+          </p>
+        </div>
 
         {/* NSFW Toggle */}
         <div className="settings-option">

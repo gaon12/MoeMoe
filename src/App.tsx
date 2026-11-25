@@ -370,6 +370,7 @@ export function App() {
         ref={imageBackgroundRef}
         imageSources={settings.imageSources}
         allowNSFW={settings.allowNSFW}
+        matchTimeOfDay={settings.matchTimeOfDay}
         imageFitMode={settings.imageFitMode}
         imageAspectPreference={settings.imageAspectPreference}
         letterboxFillMode={settings.letterboxFillMode}

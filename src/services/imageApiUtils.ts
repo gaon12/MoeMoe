@@ -2,6 +2,15 @@ import { getSafeHttpsUrl } from "../utils/safeUrl.ts";
 
 const MAX_ERROR_BODY_LENGTH = 1000;
 
+/**
+ * A provider that cannot work in this deployment, as opposed to one that is
+ * temporarily down -- for example one that needs the CORS proxy when none is
+ * configured. Retrying it is pointless until the configuration changes.
+ */
+class ProviderSetupError extends Error {
+  override readonly name = "ProviderSetupError";
+}
+
 const safeJsonStringify = (value: unknown): string | undefined => {
   try {
     return JSON.stringify(value);
@@ -99,6 +108,7 @@ const withCacheBust = (url: string): string => {
 };
 
 export {
+  ProviderSetupError,
   buildDataError,
   buildResponseError,
   getCorsProxyUrl,

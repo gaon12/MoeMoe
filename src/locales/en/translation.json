@@ -116,6 +116,8 @@
       "title": "Image Settings",
       "allowNSFW": "Allow NSFW Content",
       "nsfwWarning": "May contain adult content. Choose carefully.",
+      "timeOfDay": "Match MoeMoe Originals to the time of day",
+      "timeOfDayHint": "Picks the original wallpaper that suits the current part of the day (morning, day, evening, night) and swaps the one on screen when the period changes.",
       "fitMode": "Image Fit Mode",
       "fitCover": "Fill Screen (Crops)",
       "fitContain": "Show Full Image (Letterbox)",
@@ -207,6 +209,12 @@
     "autoUpdate": {
       "title": "Automatic updates",
       "description": "Checks the project repository every 30 minutes and reloads when a newer build is published."
+    },
+    "providerStatus": {
+      "ok": "Working · last checked {{time}}",
+      "failing": "Failed {{failures}} time(s) in a row ({{time}}): {{error}}",
+      "needsProxy": "Needs a CORS proxy to work (VITE_FIX_CORS_API_URL)",
+      "unchecked": "Not used yet this session"
     }
   },
   "buttons": {
