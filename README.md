@@ -6,7 +6,8 @@ Windows 잠금 화면에서 영감을 받은 애니메이션 배경화면 시계
 
 ## 주요 기능
 
-- 9개 온라인 이미지 공급자와 공급자별 장애 격리: Nekos.best, Waifu.pics, Nekosia, Waifu.im, Nekos.moe, Danbooru, Pic.re, NekosAPI, Wallhaven
+- 11개 온라인 이미지 공급자와 공급자별 장애 격리: Nekos.best, Waifu.pics, Nekosia, Waifu.im, Nekos.moe, Danbooru, Pic.re, NekosAPI, Wallhaven, Konachan, yande.re
+- 앱에 함께 배포되는 MoeMoe 오리지널 배경화면(외부 서비스 없이 동작하며, 모든 공급자가 실패할 때의 대체 이미지로도 사용)
 - JPEG·PNG·WebP·AVIF 사용자 이미지를 브라우저에 보관하고 온라인 소스와 함께 무작위 표시
 - 화면·가로·세로·정사각형 비율 선호, cover/contain 맞춤, 블러·단색 레터박스
 - Windows Spotlight 방식의 즐겨찾기 갤러리와 “이 이미지는 그만 보기” 피드백
@@ -101,9 +102,14 @@ ssh-keyscan -p 22 호스트                          # DEPLOY_KNOWN_HOSTS 값
 - **CSP**: 프로덕션 빌드의 `index.html`에 Content Security Policy가 들어갑니다. 스크립트는 같은 출처에서만 실행되고, 이미지와 네트워크 요청은 HTTPS(및 `blob:`/`data:`)로 제한됩니다. 개발 서버는 HMR 인라인 스크립트 때문에 CSP를 넣지 않습니다.
 - **서버 헤더 권장**: `frame-ancestors`처럼 meta 태그로는 설정할 수 없는 항목이 있으므로, 웹 서버에서 `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`를 보내는 것을 권장합니다.
 - **CORS 프록시(`public/api/fixcors.php`)**: 허용된 호스트·경로만 HTTPS로 중계하고, DNS를 미리 해석해 공인 IPv4(PHP 8.2+에서는 CGNAT 등 비전역 대역도 차단)에 고정합니다. 리다이렉트를 따라가지 않고, MIME과 파일 시그니처를 함께 검사합니다. `Origin` 없는 요청도 받기 때문에 클라이언트 IP(`REMOTE_ADDR`)마다 **분당 60회**로 제한하며, 넘으면 `429`와 `Retry-After`를 돌려줍니다. 카운터는 시스템 임시 디렉터리에 IP 해시로만 저장합니다. 리버스 프록시 뒤에 둔다면 `REMOTE_ADDR`가 실제 클라이언트 주소가 되도록 서버를 설정하세요.
-- **NSFW 필터**: 기본값은 SFW입니다. Danbooru는 2022년 등급 개편 이후 `rating:s`가 "sensitive"(선정적)를 뜻하므로, SFW 모드는 `rating:g`(general)만 요청합니다. "NSFW 허용"은 NSFW만 받는다는 뜻이 아니라 등급을 거르지 않는다는 뜻입니다. NSFW 전용 엔드포인트밖에 없는 Waifu.pics만 SFW와 NSFW를 반반으로 고릅니다.
+- **NSFW 필터**: 기본값은 SFW입니다. Danbooru는 2022년 등급 개편 이후 `rating:s`가 "sensitive"(선정적)를 뜻하므로, SFW 모드는 `rating:g`(general)만 요청합니다. 반대로 Moebooru(Konachan·yande.re)의 `rating:s`는 safe이므로 그대로 씁니다. konachan.net은 SFW 미러라서 NSFW 허용 여부와 관계없이 safe만 요청합니다. "NSFW 허용"은 NSFW만 받는다는 뜻이 아니라 등급을 거르지 않는다는 뜻입니다. NSFW 전용 엔드포인트밖에 없는 Waifu.pics만 SFW와 NSFW를 반반으로 고릅니다.
 - **위치 정보**: 날씨 요청에는 좌표를 소수점 둘째 자리(약 1km)까지만 반올림해서 보냅니다.
 - **서비스 워커**: HTML 응답만 오프라인 셸로 저장합니다. `/api/`, `/version.json`, `/.env`는 항상 네트워크에서 가져옵니다.
+
+## 이미지 공급자 메모
+
+- **MoeMoe 오리지널**: `public/wallpapers/`의 WebP 파일을 같은 서버에서 제공합니다. CORS 프록시도 외부 서비스도 필요 없고, 서비스 워커가 캐시하므로 오프라인에서도 표시됩니다. 기본 소스(`MoeMoe 오리지널` + `Pic.re`)에 포함되어 있으며, 모든 공급자가 실패하면 이 이미지로 대체합니다. 이미지를 추가하려면 파일을 넣고 `src/services/builtinWallpapers.ts` 목록에 경로·제목·크기를 등록하세요.
+- **Konachan(konachan.net)·yande.re**: 두 사이트 모두 Moebooru 기반이며 API가 CORS 헤더를 보내지 않으므로 **`VITE_FIX_CORS_API_URL` 프록시가 있어야만** 동작합니다. 프록시가 없으면 다른 실패한 공급자처럼 건너뜁니다. 익명 사용자에게는 `ratio:` 검색이 동작하지 않아 무작위 후보 5장을 받은 뒤 화면 비율에 가장 가까운 것을 고릅니다. 프록시는 `post.json`에 대해 `limit` 1–5와 `order:random`·`rating:s` 태그만 허용합니다.
 
 ## 사용자 이미지
 
