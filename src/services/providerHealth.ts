@@ -30,9 +30,12 @@ interface ProviderHealth {
 }
 
 /** Providers whose JSON API sends no CORS headers. */
+/** Their APIs send no CORS headers, so a browser needs the proxy. */
 const PROXY_REQUIRED_SOURCES: ReadonlySet<ImageSource> = new Set([
   "konachan",
   "yandere",
+  "wallhaven",
+  "nekosapi",
 ]);
 
 const MAX_ERROR_LENGTH = 160;

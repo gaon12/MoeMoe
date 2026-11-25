@@ -7,10 +7,10 @@ import type { ImageApiConfig, ImageAspectRequest } from "./imageApiTypes.ts";
 import {
   buildDanbooruAspectTags,
   buildDanbooruRatingTags,
-  buildWaifuImSearchUrl,
   buildWallhavenSearchUrl,
 } from "./imageAspect.ts";
 import {
+  ProviderSetupError,
   buildDataError,
   buildResponseError,
   getCorsProxyUrl,
@@ -41,40 +41,12 @@ interface NekosBestResponse {
   }>;
 }
 
-/**
- * Response structure from waifu.pics API
- */
-interface WaifuPicsResponse {
-  url: string;
-}
-
 interface NekosiaResponse {
   image?: {
     original?: {
       url?: string;
     };
   };
-}
-
-interface WaifuImResponse {
-  images?: WaifuImImage[];
-  items?: WaifuImImage[];
-}
-
-interface WaifuImArtist {
-  name?: string | null;
-  pixiv?: string | null;
-  twitter?: string | null;
-  deviantArt?: string | null;
-}
-
-interface WaifuImImage {
-  url?: string;
-  width?: number;
-  height?: number;
-  artist?: WaifuImArtist;
-  artists?: WaifuImArtist[];
-  source?: string | null;
 }
 
 /**
@@ -170,60 +142,11 @@ async function fetchFromNekosBest(signal?: AbortSignal): Promise<AnimeImage> {
 }
 
 /**
- * Fetches a random anime image from waifu.pics API
- */
-async function fetchFromWaifuPics(
-  allowNsfw = false,
-  signal?: AbortSignal,
-): Promise<AnimeImage> {
-  // waifu.pics has no mixed endpoint: `nsfw` returns *only* explicit images.
-  // "Allow" therefore means a coin flip between the two, not NSFW-only.
-  const sfwOrNsfw = allowNsfw && Math.random() < 0.5 ? "nsfw" : "sfw";
-  const url = `https://api.waifu.pics/${sfwOrNsfw}/waifu`;
-
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-    signal,
-  });
-
-  if (!response.ok) {
-    throw await buildResponseError("waifu.pics", url, response);
-  }
-
-  let data: WaifuPicsResponse;
-  try {
-    data = await response.json();
-  } catch (error) {
-    throw buildDataError("waifu.pics", url, "Failed to parse JSON response", {
-      cause: error,
-    });
-  }
-
-  if (!data.url) {
-    throw buildDataError(
-      "waifu.pics",
-      url,
-      "No image URL returned from waifu.pics API",
-      { data },
-    );
-  }
-
-  const directUrl = data.url;
-
-  return {
-    url: directUrl,
-    proxiedUrl: getProxiedImageUrl(directUrl),
-  };
-}
-
-/**
- * Fetches a random anime image from Nekosia API
+ * Fetches a random anime image from Nekosia API.
+ * The API lives on its own subdomain; the main domain only serves a notice.
  */
 async function fetchFromNekosia(signal?: AbortSignal): Promise<AnimeImage> {
-  const url = "https://nekosia.cat/api/v1/images/catgirl";
+  const url = "https://api.nekosia.cat/api/v1/images/catgirl";
 
   const response = await fetch(url, {
     method: "GET",
@@ -260,74 +183,6 @@ async function fetchFromNekosia(signal?: AbortSignal): Promise<AnimeImage> {
   return {
     url: directUrl,
     proxiedUrl: getProxiedImageUrl(directUrl),
-  };
-}
-
-/**
- * Fetches a random anime image from waifu.im API
- */
-async function fetchFromWaifuIm(
-  allowNsfw = false,
-  aspect?: ImageAspectRequest,
-  signal?: AbortSignal,
-): Promise<AnimeImage> {
-  const url = buildWaifuImSearchUrl(allowNsfw, aspect);
-
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-    signal,
-  });
-
-  if (!response.ok) {
-    throw await buildResponseError("waifu.im", url, response);
-  }
-
-  let data: WaifuImResponse;
-  try {
-    data = await response.json();
-  } catch (error) {
-    throw buildDataError("waifu.im", url, "Failed to parse JSON response", {
-      cause: error,
-    });
-  }
-
-  const images = data.items ?? data.images ?? [];
-  if (images.length === 0) {
-    throw buildDataError(
-      "waifu.im",
-      url,
-      "No images returned from waifu.im API",
-      { data },
-    );
-  }
-
-  const [image] = images;
-  if (!image?.url) {
-    throw buildDataError(
-      "waifu.im",
-      url,
-      "No image URL returned from waifu.im API",
-      { data },
-    );
-  }
-
-  const directUrl = image.url;
-  const artist = image.artists?.[0] ?? image.artist;
-
-  return {
-    url: directUrl,
-    proxiedUrl: getProxiedImageUrl(directUrl),
-    artistName: artist?.name ?? undefined,
-    artistHref:
-      artist?.pixiv ?? artist?.twitter ?? artist?.deviantArt ?? undefined,
-    sourceUrl: image.source ?? undefined,
-    dimensions:
-      image.width && image.height
-        ? { width: image.width, height: image.height }
-        : undefined,
   };
 }
 
@@ -564,7 +419,14 @@ async function fetchFromWallhaven(
   aspect?: ImageAspectRequest,
   signal?: AbortSignal,
 ): Promise<AnimeImage> {
-  const url = buildWallhavenSearchUrl(aspect);
+  // The search API sends no CORS headers; only the image host does.
+  const proxy = getCorsProxyUrl();
+  if (!proxy) {
+    throw new ProviderSetupError(
+      "Wallhaven does not allow cross-origin requests; configure VITE_FIX_CORS_API_URL to use it",
+    );
+  }
+  const url = `${proxy}${encodeURIComponent(buildWallhavenSearchUrl(aspect))}`;
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
     signal,
@@ -667,9 +529,7 @@ export async function fetchRandomImage(
   if (source === "random") {
     const sources: ImageSource[] = [
       "nekos_best",
-      "waifu_pics",
       "nekosia",
-      "waifu_im",
       "nekos_moe",
       "danbooru",
       "pic_re",
@@ -686,20 +546,8 @@ export async function fetchRandomImage(
     case "nekos_best":
       return validateProviderImage(await fetchFromNekosBest(signal), source);
 
-    case "waifu_pics":
-      return validateProviderImage(
-        await fetchFromWaifuPics(allowNSFW, signal),
-        source,
-      );
-
     case "nekosia":
       return validateProviderImage(await fetchFromNekosia(signal), source);
-
-    case "waifu_im":
-      return validateProviderImage(
-        await fetchFromWaifuIm(allowNSFW, aspect, signal),
-        source,
-      );
 
     case "nekos_moe":
       return validateProviderImage(

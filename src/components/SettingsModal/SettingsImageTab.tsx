@@ -101,9 +101,7 @@ export const SettingsImageTab = ({
 
   const sourceLabelKeyMap: Record<string, string> = {
     nekos_best: "settings.imageSource.nekosBest",
-    waifu_pics: "settings.imageSource.waifuPics",
     nekosia: "settings.imageSource.nekosia",
-    waifu_im: "settings.imageSource.waifuIm",
     nekos_moe: "settings.imageSource.nekosMoe",
     danbooru: "settings.imageSource.danbooru",
     pic_re: "settings.imageSource.picRe",

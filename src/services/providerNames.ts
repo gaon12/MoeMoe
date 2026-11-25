@@ -10,9 +10,7 @@ import type { ImageSource } from "../types/image.ts";
  */
 export const PROVIDER_DISPLAY_NAMES: Partial<Record<ImageSource, string>> = {
   nekos_best: "Nekos.best",
-  waifu_pics: "Waifu.pics",
   nekosia: "Nekosia",
-  waifu_im: "Waifu.im",
   nekos_moe: "Nekos.moe",
   danbooru: "Danbooru",
   pic_re: "Pic.re",

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildDanbooruAspectTags,
   buildDanbooruRatingTags,
-  buildWaifuImSearchUrl,
   buildWallhavenSearchUrl,
 } from "./imageAspect.ts";
 import { fetchRandomImage } from "./imageProviders.ts";
@@ -32,19 +31,23 @@ describe("fetchRandomImage", () => {
     expect(first.source).toBe("pic_re");
   });
 
-  it("builds Waifu.im orientation and resolution filters from the screen", () => {
-    const url = new URL(
-      buildWaifuImSearchUrl(false, {
-        preference: "screen",
-        viewport: { width: 1920, height: 1080 },
-      }),
+  it("asks Nekosia's API subdomain, not the main site", async () => {
+    // The main domain answers API paths with an HTML notice page.
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          image: { original: { url: "https://cdn.nekosia.cat/images/a.png" } },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
     );
 
-    expect(url.searchParams.get("IsNsfw")).toBe("False");
-    expect(url.searchParams.get("OrderBy")).toBe("Random");
-    expect(url.searchParams.get("Orientation")).toBe("Landscape");
-    expect(url.searchParams.get("Width")).toBe(">=1920");
-    expect(url.searchParams.get("Height")).toBe(">=1080");
+    const image = await fetchRandomImage({ source: "nekosia" });
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+      "https://api.nekosia.cat/api/v1/images/catgirl",
+    );
+    expect(image.url).toBe("https://cdn.nekosia.cat/images/a.png");
   });
 
   it("builds Danbooru aspect metatags from the screen", () => {
@@ -155,13 +158,15 @@ describe("fetchRandomImage", () => {
 
   it("rejects active URLs returned by a compromised provider", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ url: "javascript:alert(1)" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+      new Response(
+        JSON.stringify({
+          image: { original: { url: "javascript:alert(1)" } },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
     );
 
-    await expect(fetchRandomImage({ source: "waifu_pics" })).rejects.toThrow(
+    await expect(fetchRandomImage({ source: "nekosia" })).rejects.toThrow(
       UNSAFE_IMAGE_URL_PATTERN,
     );
   });

@@ -46,9 +46,7 @@ const IMAGE_MIME_TYPES = [
  */
 const IMAGE_TARGETS = [
     'nekos.best' => ['/api/v2/waifu/'],
-    'i.waifu.pics' => ['/'],
     'cdn.nekosia.cat' => ['/images/'],
-    'cdn.waifu.im' => ['/'],
     'nekos.moe' => ['/image/'],
     'cdn.donmai.us' => ['/original/', '/sample/', '/180x180/'],
     'pic.re' => ['/image'],
@@ -149,6 +147,51 @@ function isAllowedNekosApiQuery(string $query): bool
 }
 
 /**
+ * Validate a Wallhaven search: SFW anime only, random order, and nothing but
+ * the size filters the app derives from the screen. The search API sends no
+ * CORS headers, so browsers can only reach it through this proxy.
+ */
+function isAllowedWallhavenQuery(string $query): bool
+{
+    parse_str($query, $parameters);
+    $fixed = [
+        'categories' => '010',
+        'purity' => '100',
+        'sorting' => 'random',
+        'order' => 'desc',
+    ];
+    foreach ($parameters as $key => $value) {
+        if (is_array($value)) {
+            return false;
+        }
+        if (array_key_exists($key, $fixed)) {
+            if ($value !== $fixed[$key]) {
+                return false;
+            }
+        } elseif ($key === 'ratios') {
+            if (!in_array($value, ['16x9,16x10', '9x16,10x16', '1x1'], true)) {
+                return false;
+            }
+        } elseif ($key === 'atleast') {
+            if (preg_match('/^[1-9][0-9]{0,4}x[1-9][0-9]{0,4}$/', (string) $value) !== 1) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+
+    // Without these the proxy would relay other categories or purities.
+    foreach (array_keys($fixed) as $required) {
+        if (!isset($parameters[$required])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Validate a Moebooru `post.json` query: at most five posts and only the
  * tags the app itself sends, so the proxy cannot be used as a general search
  * front end.
@@ -235,6 +278,15 @@ function classifyTarget(string $url): ?array
     if ($host === 'api.nekosapi.com') {
         $query = (string) ($parts['query'] ?? '');
         if ($path !== '/v4/images/random' || !isAllowedNekosApiQuery($query)) {
+            return null;
+        }
+
+        return ['kind' => 'json', 'maxBytes' => MAX_JSON_BYTES];
+    }
+
+    if ($host === 'wallhaven.cc') {
+        $query = (string) ($parts['query'] ?? '');
+        if ($path !== '/api/v1/search' || !isAllowedWallhavenQuery($query)) {
             return null;
         }
 

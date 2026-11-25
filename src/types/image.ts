@@ -30,9 +30,7 @@ export interface ImageDimensions {
  */
 export type ImageSource =
   | "nekos_best"
-  | "waifu_pics"
   | "nekosia"
-  | "waifu_im"
   | "nekos_moe"
   | "danbooru" // donmai.us
   | "pic_re"
@@ -51,9 +49,7 @@ export type ImageSource =
  */
 export const ALL_IMAGE_SOURCES: ImageSource[] = [
   "nekos_best",
-  "waifu_pics",
   "nekosia",
-  "waifu_im",
   "nekos_moe",
   "danbooru",
   "pic_re",

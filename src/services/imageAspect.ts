@@ -142,26 +142,6 @@ export const buildDanbooruAspectTags = (
   return [`ratio:${width}:${height}`];
 };
 
-export const buildWaifuImSearchUrl = (
-  allowNsfw: boolean,
-  aspect?: ImageAspectRequest,
-): string => {
-  const params = new URLSearchParams({
-    IsNsfw: allowNsfw ? "All" : "False",
-    OrderBy: "Random",
-    PageSize: "1",
-  });
-  const orientation = getOrientation(aspect);
-  if (orientation) {
-    params.set("Orientation", orientation);
-  }
-  if (aspect?.preference === "screen" && isValidDimensions(aspect.viewport)) {
-    params.set("Width", `>=${Math.round(aspect.viewport.width)}`);
-    params.set("Height", `>=${Math.round(aspect.viewport.height)}`);
-  }
-  return `https://api.waifu.im/images?${params.toString()}`;
-};
-
 export const buildWallhavenSearchUrl = (
   aspect?: ImageAspectRequest,
 ): string => {

@@ -6,7 +6,7 @@ Windows 잠금 화면에서 영감을 받은 애니메이션 배경화면 시계
 
 ## 주요 기능
 
-- 11개 온라인 이미지 공급자와 공급자별 장애 격리: Nekos.best, Waifu.pics, Nekosia, Waifu.im, Nekos.moe, Danbooru, Pic.re, NekosAPI, Wallhaven, Konachan, yande.re
+- 9개 온라인 이미지 공급자와 공급자별 장애 격리: Nekos.best, Nekosia, Nekos.moe, Danbooru, Pic.re, NekosAPI, Wallhaven, Konachan, yande.re
 - 앱에 함께 배포되는 MoeMoe 오리지널 배경화면(외부 서비스 없이 동작하며, 모든 공급자가 실패할 때의 대체 이미지로도 사용)
 - 시간대 × 날씨 오리지널 컬렉션: 그림마다 시간대(새벽·아침·낮·저녁·밤)와 날씨(맑음·흐림·안개·비·눈·뇌우)를 붙여 지금에 맞는 그림을 고르고, 시간대나 날씨가 바뀌면 화면의 오리지널 배경도 교체(설정 → 이미지에서 각각 끌 수 있음)
 - 로컬 폴더 공급자: 컴퓨터의 폴더를 골라 그 안의 이미지를 배경화면으로 사용(Chromium 계열 브라우저 전용)
@@ -108,7 +108,7 @@ ssh-keyscan -p 22 호스트                          # DEPLOY_KNOWN_HOSTS 값
 - **CSP**: 프로덕션 빌드의 `index.html`에 Content Security Policy가 들어갑니다. 스크립트는 같은 출처에서만 실행되고, 이미지와 네트워크 요청은 HTTPS(및 `blob:`/`data:`)로 제한됩니다. 개발 서버는 HMR 인라인 스크립트 때문에 CSP를 넣지 않습니다.
 - **서버 헤더 권장**: `frame-ancestors`처럼 meta 태그로는 설정할 수 없는 항목이 있으므로, 웹 서버에서 `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`를 보내는 것을 권장합니다.
 - **CORS 프록시(`public/api/fixcors.php`)**: 허용된 호스트·경로만 HTTPS로 중계하고, DNS를 미리 해석해 공인 IPv4(PHP 8.2+에서는 CGNAT 등 비전역 대역도 차단)에 고정합니다. 리다이렉트를 따라가지 않고, MIME과 파일 시그니처를 함께 검사합니다. `Origin` 없는 요청도 받기 때문에 클라이언트 IP(`REMOTE_ADDR`)마다 **분당 60회**로 제한하며, 넘으면 `429`와 `Retry-After`를 돌려줍니다. 카운터는 시스템 임시 디렉터리에 IP 해시로만 저장합니다. 리버스 프록시 뒤에 둔다면 `REMOTE_ADDR`가 실제 클라이언트 주소가 되도록 서버를 설정하세요.
-- **NSFW 필터**: 기본값은 SFW입니다. Danbooru는 2022년 등급 개편 이후 `rating:s`가 "sensitive"(선정적)를 뜻하므로, SFW 모드는 `rating:g`(general)만 요청합니다. 반대로 Moebooru(Konachan·yande.re)의 `rating:s`는 safe이므로 그대로 씁니다. konachan.net은 SFW 미러라서 NSFW 허용 여부와 관계없이 safe만 요청합니다. "NSFW 허용"은 NSFW만 받는다는 뜻이 아니라 등급을 거르지 않는다는 뜻입니다. NSFW 전용 엔드포인트밖에 없는 Waifu.pics만 SFW와 NSFW를 반반으로 고릅니다.
+- **NSFW 필터**: 기본값은 SFW입니다. Danbooru는 2022년 등급 개편 이후 `rating:s`가 "sensitive"(선정적)를 뜻하므로, SFW 모드는 `rating:g`(general)만 요청합니다. 반대로 Moebooru(Konachan·yande.re)의 `rating:s`는 safe이므로 그대로 씁니다. konachan.net은 SFW 미러라서 NSFW 허용 여부와 관계없이 safe만 요청합니다. "NSFW 허용"은 NSFW만 받는다는 뜻이 아니라 등급을 거르지 않는다는 뜻입니다.
 - **위치 정보**: 날씨 요청에는 좌표를 소수점 둘째 자리(약 1km)까지만 반올림해서 보냅니다.
 - **CSS 주입 방지**: 블러 레터박스의 `background-image`에 넣는 이미지 주소는 따옴표·역슬래시·개행을 CSS 이스케이프로 바꿔 `url("…")` 밖으로 빠져나갈 수 없게 합니다.
 - **다운로드 파일명**: 공급자가 준 제목에서 경로 구분자, 예약 문자, 제어 문자, Windows 예약 장치 이름(`CON` 등)을 제거하고 80자로 자릅니다.
@@ -119,7 +119,7 @@ ssh-keyscan -p 22 호스트                          # DEPLOY_KNOWN_HOSTS 값
 
 - **MoeMoe 오리지널**: `public/wallpapers/`의 WebP 파일을 같은 서버에서 제공합니다. CORS 프록시도 외부 서비스도 필요 없고, 서비스 워커가 캐시하므로 오프라인에서도 표시됩니다. 기본 소스(`MoeMoe 오리지널` + `Pic.re`)에 포함되어 있으며, 모든 공급자가 실패하면 이 이미지로 대체합니다. 각 그림에는 시간대(`dawn`·`morning`·`day`·`evening`·`night`)와 날씨(`clear`·`cloudy`·`fog`·`rain`·`snow`·`storm`)가 붙어 있습니다. 지금은 맑은 저녁(바닷가 역)과 맑은 밤(별밤 언덕) 2장이고, 다른 조합의 그림은 준비 중입니다. 시간대는 현지 시각 기준 새벽 4시, 아침 6시, 낮 10시, 저녁 17시, 밤 20시에 시작합니다. 날씨는 날씨 위젯과 같은 WeatherAPI 응답을 씁니다(`partlyCloudy`는 흐림, `drizzle`·`freezingRain`은 비로 묶음). WeatherAPI 키가 없거나 날씨를 모르면 시간대만 맞춥니다. 맞는 그림이 없으면 시간대+날씨 → 시간대 → 날씨 → 전체 순으로 조건을 풀어서 고릅니다. 그림을 추가하려면 파일을 `public/wallpapers/`에 넣고 `src/services/builtinWallpapers.ts` 목록에 경로·제목·크기·시간대·날씨를 등록하세요. 모든 조합을 채우지 않아도 됩니다.
 - **날씨 갱신**: 열어 둔 화면에서도 날씨는 30분마다 다시 가져옵니다. 위젯과 배경화면이 같은 요청을 10분 동안 공유하므로 API 호출이 두 배가 되지 않습니다. 배경화면 날씨 맞추기를 켜 두면 날씨 위젯이 없어도 날씨를 가져오며, 이때 위치 권한을 요청할 수 있습니다.
-- **공급자 상태와 쿨다운**: 모든 시도 결과를 세션 메모리에 기록합니다(저장하지 않음). 한 번 실패는 일시적일 수 있으므로 무시하고, 연속 두 번부터 실패 횟수 × 1분(최대 15분) 동안 건너뜁니다. 프록시가 없는 Konachan·yande.re는 시도 전부터 `프록시 필요`로 표시됩니다. 사용자가 차단한 이미지나 비율이 맞지 않는 이미지는 공급자 실패로 세지 않습니다. 건너뛸 수 없는 공급자만 남으면 쿨다운을 무시하고 시도합니다.
+- **공급자 상태와 쿨다운**: 모든 시도 결과를 세션 메모리에 기록합니다(저장하지 않음). 한 번 실패는 일시적일 수 있으므로 무시하고, 연속 두 번부터 실패 횟수 × 1분(최대 15분) 동안 건너뜁니다. API가 CORS 헤더를 보내지 않는 Konachan·yande.re·Wallhaven·NekosAPI는 프록시가 없으면 시도 전부터 `프록시 필요`로 표시됩니다. Waifu.pics(2026년 5월 도메인 만료)와 Waifu.im(2026년 10월 24일 서비스 종료)은 제거했으며, 저장된 설정에 남아 있으면 불러올 때 자동으로 빠집니다. Nekosia API는 `api.nekosia.cat` 서브도메인을 씁니다. 프록시는 Wallhaven `/api/v1/search`에 대해 SFW 애니(`categories=010`, `purity=100`)·무작위 정렬과 화면 크기 필터만 허용합니다. 사용자가 차단한 이미지나 비율이 맞지 않는 이미지는 공급자 실패로 세지 않습니다. 건너뛸 수 없는 공급자만 남으면 쿨다운을 무시하고 시도합니다.
 - **미리 받아두기**: 탭이 보일 때만 동작하고, 소스·NSFW·비율·시간대 설정이 바뀌면 버립니다. 그 사이 차단한 이미지나 시간대가 바뀐 결과도 쓰지 않습니다.
 - **Konachan(konachan.net)·yande.re**: 두 사이트 모두 Moebooru 기반이며 API가 CORS 헤더를 보내지 않으므로 **`VITE_FIX_CORS_API_URL` 프록시가 있어야만** 동작합니다. 프록시가 없으면 다른 실패한 공급자처럼 건너뜁니다. 익명 사용자에게는 `ratio:` 검색이 동작하지 않아 무작위 후보 5장을 받은 뒤 화면 비율에 가장 가까운 것을 고릅니다. 프록시는 `post.json`에 대해 `limit` 1–5와 `order:random`·`rating:s` 태그만 허용합니다.
 
