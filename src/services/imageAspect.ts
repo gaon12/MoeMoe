@@ -69,6 +69,32 @@ const getClosestCommonRatio = (ratio: number): [number, number] | undefined => {
   return match;
 };
 
+const LANDSCAPE_TARGET_RATIO = WIDESCREEN_LONG_EDGE / WIDESCREEN_SHORT_EDGE;
+const PORTRAIT_TARGET_RATIO = WIDESCREEN_SHORT_EDGE / WIDESCREEN_LONG_EDGE;
+
+/**
+ * The width/height ratio a wallpaper should ideally have, or undefined when
+ * any shape will do. Used by providers that cannot filter by shape on the
+ * server and instead choose among several candidates.
+ */
+export const getTargetAspectRatio = (
+  aspect?: ImageAspectRequest,
+): number | undefined => {
+  if (!aspect || aspect.preference === "any") {
+    return undefined;
+  }
+  if (aspect.preference === "landscape") {
+    return LANDSCAPE_TARGET_RATIO;
+  }
+  if (aspect.preference === "portrait") {
+    return PORTRAIT_TARGET_RATIO;
+  }
+  if (aspect.preference === "square") {
+    return SQUARE_RATIO;
+  }
+  return getScreenRatio(aspect);
+};
+
 /**
  * Danbooru's rating tags since its 2022 change: `g` general, `s` sensitive,
  * `q` questionable, `e` explicit. `rating:s` used to mean "safe" and now means

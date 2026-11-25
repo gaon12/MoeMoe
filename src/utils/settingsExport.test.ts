@@ -22,7 +22,7 @@ describe("settings export", () => {
       exportedAt: "2026-06-02T00:00:00.000Z",
       settings: {
         widgets: [],
-        imageSources: ["pic_re"],
+        imageSources: ["moemoe", "pic_re"],
         imageFitMode: "contain",
         imageAspectPreference: "screen",
         uiVisibility: defaultSettings.uiVisibility,

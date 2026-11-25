@@ -10,7 +10,7 @@ import {
   type WallpaperFeedback,
   type WallpaperSentiment,
 } from "../utils/wallpaperPreferences.ts";
-import { isSafeHttpsUrl } from "../utils/safeUrl.ts";
+import { isSafeHttpsUrl, isSafeRemoteImageUrl } from "../utils/safeUrl.ts";
 import {
   archiveFavorite,
   pruneArchivedFavorites,
@@ -32,8 +32,9 @@ interface WallpaperLibraryData {
   feedback: WallpaperFeedback[];
 }
 
+/** Image URLs: HTTPS anywhere, or this origin's bundled wallpapers. */
 function isSafeRemoteUrl(value: unknown): value is string {
-  return isSafeHttpsUrl(value);
+  return isSafeRemoteImageUrl(value);
 }
 
 function sanitizeWallpaperLibrary(value: unknown): WallpaperLibraryData {
@@ -48,17 +49,19 @@ function sanitizeWallpaperLibrary(value: unknown): WallpaperLibraryData {
             return [];
           }
           const image = item as Record<string, unknown>;
+          // The bundled wallpapers live on this origin, which is plain http
+          // under the dev server; links below stay HTTPS-only.
           if (!isSafeRemoteUrl(image.url)) {
             return [];
           }
           const sanitized: AnimeImage = { url: image.url };
-          if (isSafeRemoteUrl(image.proxiedUrl)) {
+          if (isSafeHttpsUrl(image.proxiedUrl)) {
             sanitized.proxiedUrl = image.proxiedUrl;
           }
-          if (isSafeRemoteUrl(image.sourceUrl)) {
+          if (isSafeHttpsUrl(image.sourceUrl)) {
             sanitized.sourceUrl = image.sourceUrl;
           }
-          if (isSafeRemoteUrl(image.artistHref)) {
+          if (isSafeHttpsUrl(image.artistHref)) {
             sanitized.artistHref = image.artistHref;
           }
           if (typeof image.animeName === "string") {

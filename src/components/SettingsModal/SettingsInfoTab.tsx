@@ -161,6 +161,22 @@ export const SettingsInfoTab = () => {
       }),
     },
     {
+      name: "Konachan (konachan.net)",
+      usage: localize(lang, {
+        ko: "애니 배경화면 (SFW 미러, CORS 프록시 경유)",
+        en: "Anime wallpapers (SFW mirror, via the CORS proxy)",
+        ja: "アニメ壁紙 (SFWミラー、CORSプロキシ経由)",
+      }),
+    },
+    {
+      name: "yande.re",
+      usage: localize(lang, {
+        ko: "고해상도 애니 일러스트 (safe/NSFW, CORS 프록시 경유)",
+        en: "High-resolution anime art (safe/NSFW, via the CORS proxy)",
+        ja: "高解像度アニメイラスト (safe/NSFW、CORSプロキシ経由)",
+      }),
+    },
+    {
       name: "WeatherAPI.com",
       usage: localize(lang, {
         ko: "날씨/위치 위젯의 날씨 데이터",

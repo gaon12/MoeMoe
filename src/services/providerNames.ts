@@ -18,6 +18,9 @@ export const PROVIDER_DISPLAY_NAMES: Partial<Record<ImageSource, string>> = {
   pic_re: "Pic.re",
   nekosapi: "NekosAPI",
   wallhaven: "Wallhaven",
+  konachan: "Konachan",
+  yandere: "yande.re",
+  moemoe: "MoeMoe",
 };
 
 export function getProviderDisplayName(

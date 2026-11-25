@@ -95,6 +95,9 @@ export const SettingsImageTab = ({
     pic_re: "settings.imageSource.picRe",
     nekosapi: "settings.imageSource.nekosapi",
     wallhaven: "settings.imageSource.wallhaven",
+    konachan: "settings.imageSource.konachan",
+    yandere: "settings.imageSource.yandere",
+    moemoe: "settings.imageSource.moemoe",
     user_uploads: "settings.imageSource.userUploads",
   };
 

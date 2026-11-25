@@ -54,8 +54,15 @@ const IMAGE_TARGETS = [
     'pic.re' => ['/image'],
     'cdn.nekosapi.com' => ['/images/original/', '/nekos-api/images/original/'],
     'w.wallhaven.cc' => ['/full/'],
-    'picsum.photos' => ['/1920/1080'],
+    'konachan.net' => ['/image/', '/jpeg/', '/sample/'],
+    'files.yande.re' => ['/image/', '/jpeg/', '/sample/'],
 ];
+
+/** Moebooru sites whose post API is relayed. Neither sends CORS headers. */
+const MOEBOORU_HOSTS = ['konachan.net', 'yande.re'];
+
+/** The only search tags the app sends to Moebooru. */
+const MOEBOORU_ALLOWED_TAGS = ['order:random', 'rating:s'];
 
 /** Emit tightly scoped browser CORS headers without allowing credentials. */
 function applyCorsHeaders(): bool
@@ -141,6 +148,42 @@ function isAllowedNekosApiQuery(string $query): bool
     return true;
 }
 
+/**
+ * Validate a Moebooru `post.json` query: at most five posts and only the
+ * tags the app itself sends, so the proxy cannot be used as a general search
+ * front end.
+ */
+function isAllowedMoebooruQuery(string $query): bool
+{
+    parse_str($query, $parameters);
+    foreach ($parameters as $key => $value) {
+        if (!in_array($key, ['limit', 'tags'], true) || is_array($value)) {
+            return false;
+        }
+    }
+
+    $limit = filter_var($parameters['limit'] ?? null, FILTER_VALIDATE_INT);
+    if ($limit === false || $limit < 1 || $limit > 5) {
+        return false;
+    }
+
+    $tags = trim((string) ($parameters['tags'] ?? ''));
+    if ($tags === '') {
+        return false;
+    }
+    $tokens = preg_split('/\s+/', $tags);
+    if (!is_array($tokens) || count($tokens) !== count(array_unique($tokens))) {
+        return false;
+    }
+    foreach ($tokens as $token) {
+        if (!in_array($token, MOEBOORU_ALLOWED_TAGS, true)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /** @param array<mixed> $value */
 function isListArray(array $value): bool
 {
@@ -192,6 +235,17 @@ function classifyTarget(string $url): ?array
     if ($host === 'api.nekosapi.com') {
         $query = (string) ($parts['query'] ?? '');
         if ($path !== '/v4/images/random' || !isAllowedNekosApiQuery($query)) {
+            return null;
+        }
+
+        return ['kind' => 'json', 'maxBytes' => MAX_JSON_BYTES];
+    }
+
+    // konachan.net serves both the API and its images, so only the API path
+    // is routed here; everything else falls through to the image allowlist.
+    if (in_array($host, MOEBOORU_HOSTS, true) && $path === '/post.json') {
+        $query = (string) ($parts['query'] ?? '');
+        if (!isAllowedMoebooruQuery($query)) {
             return null;
         }
 

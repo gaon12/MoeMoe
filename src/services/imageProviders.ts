@@ -18,6 +18,8 @@ import {
   withCacheBust,
 } from "./imageApiUtils.ts";
 import { fetchRandomUserImage } from "./userImageStore.ts";
+import { pickBuiltinWallpaper } from "./builtinWallpapers.ts";
+import { fetchFromMoebooru } from "./moebooruProviders.ts";
 import { formatDanbooruTag } from "./danbooruTags.ts";
 import { isSafeHttpsUrl, isSafeImageUrl } from "../utils/safeUrl.ts";
 
@@ -606,16 +608,18 @@ async function fetchFromWallhaven(
   };
 }
 
+/** Last bundled wallpaper handed out, so the next pick can differ. */
+let lastBuiltinUrl: string | undefined;
+
 /**
- * Returns a fallback placeholder image
+ * One of MoeMoe's own wallpapers. Also the fallback: it comes from this
+ * origin, so it works when every third-party provider is down -- unlike the
+ * random stock photo the fallback used to be.
  */
-function getFallbackImage(): AnimeImage {
-  // Using a reliable placeholder service
-  const fallbackUrl = `https://picsum.photos/1920/1080?random=${Date.now()}`;
-  return {
-    url: fallbackUrl,
-    proxiedUrl: getProxiedImageUrl(fallbackUrl),
-  };
+function fetchFromBuiltin(): AnimeImage {
+  const image = pickBuiltinWallpaper(lastBuiltinUrl);
+  lastBuiltinUrl = image.url;
+  return image;
 }
 
 function validateProviderImage(
@@ -660,6 +664,9 @@ export async function fetchRandomImage(
       "pic_re",
       "nekosapi",
       "wallhaven",
+      "konachan",
+      "yandere",
+      "moemoe",
     ];
     source = sources[Math.floor(Math.random() * sources.length)];
   }
@@ -710,11 +717,21 @@ export async function fetchRandomImage(
         source,
       );
 
+    case "konachan":
+    case "yandere":
+      return validateProviderImage(
+        await fetchFromMoebooru(source, allowNSFW, aspect, signal),
+        source,
+      );
+
+    case "moemoe":
+      return validateProviderImage(fetchFromBuiltin(), source);
+
     case "user_uploads":
       return validateProviderImage(await fetchRandomUserImage(signal), source);
 
     case "fallback":
-      return validateProviderImage(getFallbackImage(), source);
+      return validateProviderImage(fetchFromBuiltin(), source);
 
     default:
       throw new Error(`Unknown image source: ${source}`);

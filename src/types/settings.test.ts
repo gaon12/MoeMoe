@@ -9,8 +9,10 @@ describe("defaultSettings", () => {
     expect(defaultSettings.imageChangeInterval).toBe(0);
   });
 
-  it("uses a CORS-friendly direct image source by default", () => {
-    expect(defaultSettings.imageSources).toEqual(["pic_re"]);
+  it("starts with the bundled wallpapers and a CORS-friendly provider", () => {
+    // Both work without the CORS proxy: one is same-origin, the other
+    // serves images directly.
+    expect(defaultSettings.imageSources).toEqual(["moemoe", "pic_re"]);
   });
 
   it("shows the whole image by default instead of cropping it", () => {

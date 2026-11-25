@@ -38,6 +38,9 @@ export type ImageSource =
   | "pic_re"
   | "nekosapi"
   | "wallhaven"
+  | "konachan" // konachan.net, the SFW mirror
+  | "yandere" // yande.re
+  | "moemoe" // wallpapers bundled with the app
   | "user_uploads"
   | "random"
   | "fallback";
@@ -55,6 +58,9 @@ export const ALL_IMAGE_SOURCES: ImageSource[] = [
   "pic_re",
   "nekosapi",
   "wallhaven",
+  "konachan",
+  "yandere",
+  "moemoe",
   "user_uploads",
 ];
 

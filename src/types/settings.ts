@@ -135,7 +135,7 @@ export const defaultSettings: AppSettings = {
   theme: "dark",
   language: "en",
   fontSize: 16,
-  imageSources: ["pic_re"],
+  imageSources: ["moemoe", "pic_re"],
   allowNSFW: false,
   imageFitMode: "contain",
   imageAspectPreference: "screen",
