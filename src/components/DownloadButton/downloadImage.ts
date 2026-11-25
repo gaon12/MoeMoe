@@ -1,3 +1,28 @@
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are exactly what this pattern removes.
+const UNSAFE_FILE_NAME_PATTERN = /[\u0000-\u001f\u007f<>:"/\\|?*]+/g;
+const EDGE_DOTS_AND_SPACES_PATTERN = /^[\s.]+|[\s.]+$/g;
+const WINDOWS_RESERVED_NAME_PATTERN = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
+const MAX_FILE_NAME_LENGTH = 80;
+
+/**
+ * Turns a provider-supplied title into a file name that is valid on every
+ * desktop OS: no path separators or reserved characters, no control
+ * characters, no leading or trailing dots, no reserved Windows device names,
+ * and short enough to leave room for the extension.
+ */
+export function toSafeFileName(name: string, fallback = "anime-image"): string {
+  const cleaned = name
+    .normalize("NFC")
+    .replace(UNSAFE_FILE_NAME_PATTERN, "_")
+    .replace(EDGE_DOTS_AND_SPACES_PATTERN, "")
+    .slice(0, MAX_FILE_NAME_LENGTH)
+    .trim();
+  if (!cleaned || WINDOWS_RESERVED_NAME_PATTERN.test(cleaned)) {
+    return fallback;
+  }
+  return cleaned;
+}
+
 export async function fetchImageBlobWithFallback(
   primaryUrl: string,
   fallbackUrl: string | null | undefined,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchImageBlobWithFallback } from "./downloadImage.ts";
+import { fetchImageBlobWithFallback, toSafeFileName } from "./downloadImage.ts";
 
 const HTTP_OK = 200;
 const HTTP_SERVER_ERROR = 500;
@@ -84,5 +84,28 @@ describe("fetchImageBlobWithFallback", () => {
       ]),
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("toSafeFileName", () => {
+  it("keeps ordinary titles, including non-Latin ones", () => {
+    expect(toSafeFileName("Starlit Hillside")).toBe("Starlit Hillside");
+    expect(toSafeFileName("東方 Project")).toBe("東方 Project");
+  });
+
+  it("removes path separators and reserved characters", () => {
+    expect(toSafeFileName("../../etc/passwd")).toBe("_.._etc_passwd");
+    expect(toSafeFileName('a<b>c:d"e|f?g*h\\i')).toBe("a_b_c_d_e_f_g_h_i");
+    expect(toSafeFileName("line\nbreak")).toBe("line_break");
+  });
+
+  it("falls back when nothing usable is left", () => {
+    expect(toSafeFileName("...")).toBe("anime-image");
+    expect(toSafeFileName("   ")).toBe("anime-image");
+    expect(toSafeFileName("CON")).toBe("anime-image");
+  });
+
+  it("caps very long titles", () => {
+    expect(toSafeFileName("x".repeat(500))).toHaveLength(80);
   });
 });

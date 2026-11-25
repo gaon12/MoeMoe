@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fetchImageBlobWithFallback } from "./downloadImage.ts";
+import { fetchImageBlobWithFallback, toSafeFileName } from "./downloadImage.ts";
 import "./DownloadButton.css";
 
 const DOWNLOAD_TIMEOUT_MS = 20_000;
@@ -27,7 +27,8 @@ export const DownloadButton: React.FC<DownloadButtonProps> = ({
   // Close menu when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) {
+      const { target } = event;
+      if (!(target instanceof Node && menuRef.current?.contains(target))) {
         setIsMenuOpen(false);
       }
     };
@@ -126,7 +127,7 @@ export const DownloadButton: React.FC<DownloadButtonProps> = ({
         const url = URL.createObjectURL(convertedBlob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `${imageName}.${format}`;
+        link.download = `${toSafeFileName(imageName)}.${format}`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
