@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  type BuiltinWallpaper,
+  candidatePool,
   getBuiltinWallpaperPeriods,
   getDayPeriod,
   listBuiltinWallpapers,
   pickBuiltinWallpaper,
-  shouldSwapBuiltinForPeriod,
+  shouldSwapBuiltin,
 } from "./builtinWallpapers.ts";
 import { fetchRandomImage } from "./imageProviders.ts";
 
@@ -16,10 +18,12 @@ describe("built-in wallpapers", () => {
   it("serves the bundled files from the page's own origin", () => {
     vi.stubGlobal("location", { origin: "http://localhost:5173" });
     const urls = listBuiltinWallpapers().map((image) => image.url);
-    expect(urls).toEqual([
+    expect(urls).toContain(
       "http://localhost:5173/wallpapers/seaside-station.webp",
-      "http://localhost:5173/wallpapers/starlit-hillside.webp",
-    ]);
+    );
+    for (const url of urls) {
+      expect(url.startsWith("http://localhost:5173/wallpapers/")).toBe(true);
+    }
   });
 
   it("describes every wallpaper with a title and real dimensions", () => {
@@ -36,7 +40,7 @@ describe("built-in wallpapers", () => {
       pickBuiltinWallpaper({ currentUrl: first?.url, random: () => 0 }).url,
     ).toBe(second?.url);
     expect(
-      pickBuiltinWallpaper({ currentUrl: second?.url, random: () => 0.99 }).url,
+      pickBuiltinWallpaper({ currentUrl: second?.url, random: () => 0 }).url,
     ).toBe(first?.url);
   });
 
@@ -58,10 +62,12 @@ describe("built-in wallpapers", () => {
 
 const at = (hour: number) => new Date(2026, 0, 1, hour, 30);
 
-describe("time-of-day matching", () => {
-  it("splits the day into four local periods", () => {
-    expect(getDayPeriod(at(4))).toBe("night");
-    expect(getDayPeriod(at(5))).toBe("morning");
+describe("time-of-day and weather matching", () => {
+  it("splits the day into five local periods", () => {
+    expect(getDayPeriod(at(3))).toBe("night");
+    expect(getDayPeriod(at(4))).toBe("dawn");
+    expect(getDayPeriod(at(5))).toBe("dawn");
+    expect(getDayPeriod(at(6))).toBe("morning");
     expect(getDayPeriod(at(9))).toBe("morning");
     expect(getDayPeriod(at(10))).toBe("day");
     expect(getDayPeriod(at(16))).toBe("day");
@@ -71,40 +77,88 @@ describe("time-of-day matching", () => {
     expect(getDayPeriod(at(23))).toBe("night");
   });
 
-  it("shows the sunset in the evening and the night sky at night", () => {
-    const evening = pickBuiltinWallpaper({ period: "evening" });
-    const night = pickBuiltinWallpaper({ period: "night" });
+  it("picks the painting tagged for the time and weather", () => {
+    const evening = pickBuiltinWallpaper({
+      period: "evening",
+      weather: "clear",
+    });
     expect(evening.url).toContain("seaside-station");
-    expect(night.url).toContain("starlit-hillside");
     expect(getBuiltinWallpaperPeriods(evening.url)).toContain("evening");
-  });
-
-  it("keeps the only match even when it is already on screen", () => {
-    const night = pickBuiltinWallpaper({ period: "night" });
     expect(
-      pickBuiltinWallpaper({ period: "night", currentUrl: night.url }).url,
-    ).toBe(night.url);
+      pickBuiltinWallpaper({ period: "night", weather: "clear" }).url,
+    ).toContain("starlit-hillside");
   });
 
-  it("falls back to every wallpaper for a period with no art", () => {
-    const urls = new Set(
-      [0, 0.99].map(
-        (value) =>
-          pickBuiltinWallpaper({ period: "morning", random: () => value }).url,
-      ),
+  it("matches the period alone when the weather is unknown", () => {
+    const image = pickBuiltinWallpaper({ period: "night" });
+    expect(getBuiltinWallpaperPeriods(image.url)).toEqual(["night"]);
+  });
+
+  it("loosens the match step by step when a painting is missing", () => {
+    const wallpaper = (
+      path: string,
+      period: BuiltinWallpaper["periods"][number],
+      weather: BuiltinWallpaper["weathers"][number],
+    ): BuiltinWallpaper => ({
+      path,
+      title: path,
+      width: 1,
+      height: 1,
+      periods: [period],
+      weathers: [weather],
+    });
+    const catalog = [
+      wallpaper("night-clear", "night", "clear"),
+      wallpaper("day-rain", "day", "rain"),
+    ];
+    const paths = (context: Parameters<typeof candidatePool>[0]) =>
+      candidatePool(context, catalog).map((entry) => entry.path);
+
+    expect(paths({ period: "night", weather: "clear" })).toEqual([
+      "night-clear",
+    ]);
+    // No rainy night: the night painting beats the rainy day.
+    expect(paths({ period: "night", weather: "rain" })).toEqual([
+      "night-clear",
+    ]);
+    // No dawn at all: fall back to the weather.
+    expect(paths({ period: "dawn", weather: "rain" })).toEqual(["day-rain"]);
+    // Nothing fits: everything.
+    expect(paths({ period: "dawn", weather: "snow" })).toHaveLength(2);
+  });
+
+  it("swaps a bundled wallpaper only when conditions change", () => {
+    const eveningClear = pickBuiltinWallpaper({
+      period: "evening",
+      weather: "clear",
+    });
+    expect(
+      shouldSwapBuiltin(eveningClear.url, {
+        period: "evening",
+        weather: "clear",
+      }),
+    ).toBe(false);
+    expect(
+      shouldSwapBuiltin(eveningClear.url, {
+        period: "night",
+        weather: "clear",
+      }),
+    ).toBe(true);
+    // No rainy evening painting yet: the evening one is still the best fit.
+    expect(
+      shouldSwapBuiltin(eveningClear.url, {
+        period: "evening",
+        weather: "rain",
+      }),
+    ).toBe(false);
+    // Weather-only matching keeps any clear-sky painting.
+    expect(shouldSwapBuiltin(eveningClear.url, { weather: "clear" })).toBe(
+      false,
     );
-    expect(urls.size).toBe(2);
-  });
-
-  it("swaps an out-of-period wallpaper only when a fitting one exists", () => {
-    const evening = pickBuiltinWallpaper({ period: "evening" });
-    expect(shouldSwapBuiltinForPeriod(evening.url, "night")).toBe(true);
-    expect(shouldSwapBuiltinForPeriod(evening.url, "evening")).toBe(false);
-    // No morning art: keep what is there rather than shuffle pointlessly.
-    expect(shouldSwapBuiltinForPeriod(evening.url, "morning")).toBe(false);
-    // Other providers' images are never touched.
+    // Nothing to match against, or not a bundled image: leave it alone.
+    expect(shouldSwapBuiltin(eveningClear.url, {})).toBe(false);
     expect(
-      shouldSwapBuiltinForPeriod("https://pic.re/image.jpg", "night"),
+      shouldSwapBuiltin("https://pic.re/image.jpg", { period: "night" }),
     ).toBe(false);
   });
 });

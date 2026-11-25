@@ -57,6 +57,11 @@ export const ProviderStatusBadge = ({ source }: { source: ImageSource }) => {
     case "needs-proxy":
       label = t("settings.providerStatus.needsProxy");
       break;
+    case "needs-setup":
+      label = t("settings.providerStatus.needsSetup", {
+        error: health.lastError ?? "",
+      });
+      break;
     default:
       label = t("settings.providerStatus.unchecked");
   }

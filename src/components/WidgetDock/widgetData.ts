@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchWithTimeout } from "../../utils/fetchWithTimeout.ts";
 import { getSafeHttpsUrl } from "../../utils/safeUrl.ts";
 import { isRecord } from "../../utils/typeGuards.ts";
+import { publishWeatherCondition } from "../../services/currentWeather.ts";
 import type {
   LocationData,
   LocationState,
@@ -26,7 +27,20 @@ const MIN_TEMPERATURE_C = -100;
 const MAX_TEMPERATURE_C = 70;
 const MAX_TEXT_LENGTH = 200;
 
+/** How often an open page refreshes the weather. */
+const WEATHER_REFRESH_MS = 30 * 60_000;
+/**
+ * Window in which a second caller -- the widget and the wallpaper picker ask
+ * independently -- reuses the first request instead of making its own.
+ */
+const WEATHER_CACHE_MS = 10 * 60_000;
+
 let coordinatesRequest: Promise<Coordinates> | null = null;
+let weatherRequest: {
+  key: string;
+  at: number;
+  promise: Promise<WeatherData>;
+} | null = null;
 const reverseGeocodeRequests = new Map<string, Promise<ReverseGeocodeResult>>();
 
 function useWeatherData(shouldFetch: boolean, apiKey: string): WeatherState {
@@ -75,7 +89,9 @@ function useWeatherData(shouldFetch: boolean, apiKey: string): WeatherState {
         }
 
         // 역지오코딩 정보가 있으면 날씨 데이터의 location 정보를 보완한다.
-        const mergedLocation = weatherData.location;
+        const mergedLocation = weatherData.location
+          ? { ...weatherData.location }
+          : undefined;
         if (mergedLocation && reverseInfo) {
           mergedLocation.name = reverseInfo.name ?? mergedLocation.name;
           mergedLocation.region = reverseInfo.region ?? mergedLocation.region;
@@ -84,7 +100,11 @@ function useWeatherData(shouldFetch: boolean, apiKey: string): WeatherState {
         }
 
         // 최종적으로 ready 상태와 데이터를 설정한다.
-        setState({ status: "ready", data: weatherData });
+        setState({
+          status: "ready",
+          data: { ...weatherData, location: mergedLocation },
+        });
+        publishWeatherCondition(weatherData.conditionKey);
       } catch (error) {
         if (cancelled) {
           return;
@@ -96,12 +116,16 @@ function useWeatherData(shouldFetch: boolean, apiKey: string): WeatherState {
       }
     };
 
-    // 비동기 함수 실행
+    // 비동기 함수 실행. 열어 둔 화면에서도 날씨가 바뀌도록 주기적으로 갱신한다.
     fetchWeather();
+    const refreshTimer = globalThis.setInterval(() => {
+      fetchWeather();
+    }, WEATHER_REFRESH_MS);
 
     // 이 이펙트가 정리될 때(의존성이 바뀌거나 언마운트될 때) cancel 플래그를 세팅한다.
     return () => {
       cancelled = true;
+      globalThis.clearInterval(refreshTimer);
     };
   }, [shouldFetch, apiKey]);
 
@@ -191,7 +215,31 @@ function formatCoarseCoordinates(coords: {
 /**
  * WeatherAPI.com에서 현재 날씨 데이터를 가져오는 함수
  */
-async function fetchWeatherApi(
+function fetchWeatherApi(
+  coords: { latitude: number; longitude: number },
+  apiKey: string,
+  now = Date.now(),
+): Promise<WeatherData> {
+  const key = `${apiKey}|${formatCoarseCoordinates(coords)}`;
+  if (
+    weatherRequest &&
+    weatherRequest.key === key &&
+    now - weatherRequest.at < WEATHER_CACHE_MS
+  ) {
+    return weatherRequest.promise;
+  }
+  const promise = requestWeather(coords, apiKey);
+  weatherRequest = { key, at: now, promise };
+  // A failure is not worth remembering: the next caller should try again.
+  promise.catch(() => {
+    if (weatherRequest?.promise === promise) {
+      weatherRequest = null;
+    }
+  });
+  return promise;
+}
+
+async function requestWeather(
   coords: { latitude: number; longitude: number },
   apiKey: string,
 ): Promise<WeatherData> {

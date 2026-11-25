@@ -803,7 +803,8 @@
   opacity: 1;
 }
 
-.provider-status-needs-proxy {
+.provider-status-needs-proxy,
+.provider-status-needs-setup {
   background: rgb(210 153 34);
   opacity: 1;
 }

@@ -13,7 +13,12 @@ import { getCorsProxyUrl, ProviderSetupError } from "./imageApiUtils.ts";
  * about today, and nothing here is worth persisting.
  */
 
-type ProviderState = "unchecked" | "ok" | "failing" | "needs-proxy";
+type ProviderState =
+  | "unchecked"
+  | "ok"
+  | "failing"
+  | "needs-proxy"
+  | "needs-setup";
 
 interface ProviderHealth {
   state: ProviderState;
@@ -67,6 +72,13 @@ function summarizeError(error: unknown): string {
     : firstLine;
 }
 
+function setupState(error: unknown): ProviderState | undefined {
+  if (!(error instanceof ProviderSetupError)) {
+    return undefined;
+  }
+  return error.reason === "setup" ? "needs-setup" : "needs-proxy";
+}
+
 function recordProviderSuccess(source: ImageSource, now = Date.now()) {
   publish(source, { state: "ok", checkedAt: now, consecutiveFailures: 0 });
 }
@@ -78,7 +90,7 @@ function recordProviderFailure(
 ) {
   const previous = snapshot.get(source) ?? UNCHECKED;
   publish(source, {
-    state: error instanceof ProviderSetupError ? "needs-proxy" : "failing",
+    state: setupState(error) ?? "failing",
     checkedAt: now,
     consecutiveFailures: previous.consecutiveFailures + 1,
     lastError: summarizeError(error),
@@ -111,7 +123,7 @@ function getProviderHealth(
  */
 function isProviderCoolingDown(source: ImageSource, now = Date.now()): boolean {
   const health = getProviderHealth(source);
-  if (health.state === "needs-proxy") {
+  if (health.state === "needs-proxy" || health.state === "needs-setup") {
     return true;
   }
   if (

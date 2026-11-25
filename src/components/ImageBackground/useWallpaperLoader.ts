@@ -5,9 +5,13 @@ import type { WallpaperFeedback } from "../../utils/wallpaperPreferences.ts";
 import {
   getDayPeriod,
   pickBuiltinWallpaper,
-  shouldSwapBuiltinForPeriod,
-  type DayPeriod,
+  shouldSwapBuiltin,
+  type WallpaperContext,
 } from "../../services/builtinWallpapers.ts";
+import {
+  getCurrentWallpaperWeather,
+  subscribeCurrentWeather,
+} from "../../services/currentWeather.ts";
 import { toError } from "../../utils/typeGuards.ts";
 import { getViewportDimensions } from "./aspectMatching.ts";
 import {
@@ -16,8 +20,8 @@ import {
   type WallpaperRequest,
 } from "./loadWallpaper.ts";
 
-/** Length of the blur-out before a new wallpaper fades in. */
-const TRANSITION_DELAY_MS = 300;
+/** Default length of the outgoing transition before a new wallpaper shows. */
+const DEFAULT_TRANSITION_DELAY_MS = 300;
 /**
  * Pause after a wallpaper appears before the next one is fetched, so the
  * prefetch never competes with the image the viewer is waiting for.
@@ -31,6 +35,9 @@ interface WallpaperLoaderOptions {
   allowNSFW: boolean;
   aspectPreference: ImageAspectPreference;
   matchTimeOfDay: boolean;
+  matchWeather: boolean;
+  /** Time the outgoing wallpaper needs to animate away before the swap. */
+  transitionDelayMs?: number;
   excludedUrls: readonly string[];
   feedback: readonly WallpaperFeedback[];
   onImageLoad?: (image: AnimeImage) => void;
@@ -40,7 +47,7 @@ interface WallpaperLoaderOptions {
 interface Prefetch {
   /** The settings it was made for; a mismatch makes it useless. */
   key: string;
-  dayPeriod?: DayPeriod;
+  context: WallpaperContext;
   controller: AbortController;
   promise: Promise<LoadedWallpaper | null>;
 }
@@ -49,6 +56,10 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     globalThis.setTimeout(resolve, ms);
   });
+}
+
+function sameContext(a: WallpaperContext, b: WallpaperContext): boolean {
+  return a.period === b.period && a.weather === b.weather;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -62,13 +73,15 @@ function isAbortError(error: unknown): boolean {
  * background. A refresh then only waits for the blur transition, not for a
  * provider and a multi-megabyte download. A prefetch is discarded when the
  * settings it was made for change, when it was since blocked, or when the
- * time of day has turned.
+ * time of day or the weather has turned.
  */
 export function useWallpaperLoader({
   sources,
   allowNSFW,
   aspectPreference,
   matchTimeOfDay,
+  matchWeather,
+  transitionDelayMs = DEFAULT_TRANSITION_DELAY_MS,
   excludedUrls,
   feedback,
   onImageLoad,
@@ -93,14 +106,16 @@ export function useWallpaperLoader({
   const feedbackRef = useRef(feedback);
   const onImageLoadRef = useRef(onImageLoad);
   const onImageErrorRef = useRef(onImageError);
+  const transitionDelayRef = useRef(transitionDelayMs);
   useEffect(() => {
+    transitionDelayRef.current = transitionDelayMs;
     excludedUrlsRef.current = excludedUrls;
     feedbackRef.current = feedback;
     onImageLoadRef.current = onImageLoad;
     onImageErrorRef.current = onImageError;
-  }, [excludedUrls, feedback, onImageLoad, onImageError]);
+  }, [excludedUrls, feedback, onImageLoad, onImageError, transitionDelayMs]);
 
-  const loadKey = `${sources.join(",")}|${allowNSFW}|${aspectPreference}|${matchTimeOfDay}`;
+  const loadKey = `${sources.join(",")}|${allowNSFW}|${aspectPreference}|${matchTimeOfDay}|${matchWeather}`;
 
   const display = useCallback((image: AnimeImage) => {
     currentImageRef.current = image;
@@ -110,26 +125,33 @@ export function useWallpaperLoader({
     onImageLoadRef.current?.(image);
   }, []);
 
-  const currentPeriod = useCallback(
-    (): DayPeriod | undefined =>
-      matchTimeOfDay ? getDayPeriod(new Date()) : undefined,
-    [matchTimeOfDay],
+  /** The time of day and weather the next wallpaper should depict. */
+  const currentContext = useCallback(
+    (): WallpaperContext => ({
+      period: matchTimeOfDay ? getDayPeriod(new Date()) : undefined,
+      weather: matchWeather ? getCurrentWallpaperWeather() : undefined,
+    }),
+    [matchTimeOfDay, matchWeather],
   );
 
   const buildRequest = useCallback(
-    (signal: AbortSignal, previousUrl?: string): WallpaperRequest => ({
-      sources,
-      allowNSFW,
-      aspectPreference,
-      viewport: getViewportDimensions(),
-      dayPeriod: currentPeriod(),
-      excludedUrls: excludedUrlsRef.current,
-      feedback: feedbackRef.current,
-      previousUrl,
-      signal,
-      startedAt: Date.now(),
-    }),
-    [sources, allowNSFW, aspectPreference, currentPeriod],
+    (signal: AbortSignal, previousUrl?: string): WallpaperRequest => {
+      const context = currentContext();
+      return {
+        sources,
+        allowNSFW,
+        aspectPreference,
+        viewport: getViewportDimensions(),
+        dayPeriod: context.period,
+        weather: context.weather,
+        excludedUrls: excludedUrlsRef.current,
+        feedback: feedbackRef.current,
+        previousUrl,
+        signal,
+        startedAt: Date.now(),
+      };
+    },
+    [sources, allowNSFW, aspectPreference, currentContext],
   );
 
   const cancelPrefetch = useCallback(() => {
@@ -153,14 +175,14 @@ export function useWallpaperLoader({
       const controller = new AbortController();
       prefetchRef.current = {
         key: loadKey,
-        dayPeriod: currentPeriod(),
+        context: currentContext(),
         controller,
         promise: loadWallpaper(
           buildRequest(controller.signal, currentImageRef.current?.url),
         ).catch(() => null),
       };
     }, PREFETCH_DELAY_MS);
-  }, [buildRequest, cancelPrefetch, currentPeriod, loadKey]);
+  }, [buildRequest, cancelPrefetch, currentContext, loadKey]);
 
   /** The prefetched wallpaper, if it is still the right one to show. */
   const takePrefetch =
@@ -171,7 +193,10 @@ export function useWallpaperLoader({
       if (!prefetch) {
         return null;
       }
-      if (prefetch.key !== loadKey || prefetch.dayPeriod !== currentPeriod()) {
+      if (
+        prefetch.key !== loadKey ||
+        !sameContext(prefetch.context, currentContext())
+      ) {
         prefetch.controller.abort();
         return null;
       }
@@ -186,7 +211,7 @@ export function useWallpaperLoader({
         return null;
       }
       return result;
-    }, [currentPeriod, loadKey]);
+    }, [currentContext, loadKey]);
 
   const refresh = useCallback(async () => {
     loadControllerRef.current?.abort();
@@ -214,7 +239,7 @@ export function useWallpaperLoader({
           loadWallpaper(
             buildRequest(controller.signal, currentImageRef.current?.url),
           ))(),
-        delay(TRANSITION_DELAY_MS),
+        delay(transitionDelayRef.current),
       ]);
       if (isStale()) {
         return;
@@ -281,32 +306,48 @@ export function useWallpaperLoader({
     };
   }, [refresh, cancelPrefetch]);
 
-  // When the time of day turns, a bundled wallpaper painted for the previous
-  // period is swapped for one that fits, if there is one. Other providers'
-  // images are left alone: they carry no time of day.
+  // When the time of day or the weather turns, a bundled wallpaper painted
+  // for the old conditions is swapped for one that fits, if there is one.
+  // Other providers' images are left alone: they carry no such tags.
   useEffect(() => {
-    if (!matchTimeOfDay) {
+    if (!(matchTimeOfDay || matchWeather)) {
       return;
     }
     const check = () => {
       const image = currentImageRef.current;
       // Nothing on screen yet, or a load is running and will pick for the new
-      // period itself.
+      // conditions itself.
       // biome-ignore lint/suspicious/noUnnecessaryConditions: Biome does not track writes through ref.current; both change during a load.
       if (!image || isLoadingRef.current) {
         return;
       }
-      const period = getDayPeriod(new Date());
-      if (shouldSwapBuiltinForPeriod(image.url, period)) {
+      const context = currentContext();
+      if (shouldSwapBuiltin(image.url, context)) {
+        // The next prefetch was chosen for the old conditions.
+        cancelPrefetch();
         showImage({
-          ...pickBuiltinWallpaper({ currentUrl: image.url, period }),
+          ...pickBuiltinWallpaper({ currentUrl: image.url, ...context }),
           source: image.source,
         });
+        schedulePrefetch();
       }
     };
     const interval = globalThis.setInterval(check, PERIOD_CHECK_INTERVAL_MS);
-    return () => globalThis.clearInterval(interval);
-  }, [matchTimeOfDay, showImage]);
+    const unsubscribe = matchWeather
+      ? subscribeCurrentWeather(check)
+      : undefined;
+    return () => {
+      globalThis.clearInterval(interval);
+      unsubscribe?.();
+    };
+  }, [
+    matchTimeOfDay,
+    matchWeather,
+    currentContext,
+    cancelPrefetch,
+    schedulePrefetch,
+    showImage,
+  ]);
 
   return {
     currentImage,

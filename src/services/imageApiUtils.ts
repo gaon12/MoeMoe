@@ -9,6 +9,13 @@ const MAX_ERROR_BODY_LENGTH = 1000;
  */
 class ProviderSetupError extends Error {
   override readonly name = "ProviderSetupError";
+  /** What is missing: the CORS proxy, or something the user has to do. */
+  readonly reason: "proxy" | "setup";
+
+  constructor(message: string, reason: "proxy" | "setup" = "proxy") {
+    super(message);
+    this.reason = reason;
+  }
 }
 
 const safeJsonStringify = (value: unknown): string | undefined => {

@@ -59,6 +59,18 @@
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
 }
 
+.widget-card {
+  transition: background 0.6s ease;
+}
+
+:root[data-backdrop="bright"] .widget-card {
+  background: rgba(0, 0, 0, 0.58);
+}
+
+:root[data-backdrop="very-bright"] .widget-card {
+  background: rgba(0, 0, 0, 0.68);
+}
+
 .widget-card-header {
   display: flex;
   align-items: center;

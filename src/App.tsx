@@ -20,6 +20,8 @@ import type { AnimeImage } from "./types/image.ts";
 import { useApp } from "./contexts/useApp.ts";
 import { useSyncedTime } from "./hooks/useSyncedTime.ts";
 import { WidgetDock } from "./components/WidgetDock/WidgetDock.tsx";
+import { useWeatherData } from "./components/WidgetDock/widgetData.ts";
+import { LocalFolderWarning } from "./components/LocalFolderWarning/LocalFolderWarning.tsx";
 import { SpotlightActions } from "./components/SpotlightActions/SpotlightActions.tsx";
 import { useWallpaperLibrary } from "./hooks/useWallpaperLibrary.ts";
 import { useWallpaperHistory } from "./hooks/useWallpaperHistory.ts";
@@ -68,6 +70,15 @@ const clearTimer = (timerRef: TimerRef) => {
 
 export function App() {
   const { settings, isSettingsOpen, setIsSettingsOpen } = useApp();
+  // Weather-matched wallpapers need the current weather even when no weather
+  // widget is on screen. The widget shares the same cached request.
+  const weatherApiKey = settings.weatherApiKey.trim();
+  useWeatherData(
+    settings.matchWeather &&
+      Boolean(weatherApiKey) &&
+      settings.imageSources.includes("moemoe"),
+    weatherApiKey,
+  );
   const [isLoadingImage, setIsLoadingImage] = useState(true);
   const [currentImage, setCurrentImage] = useState<AnimeImage | null>(null);
   const [lastImageAttemptTime, setLastImageAttemptTime] = useState<number>(0);
@@ -371,6 +382,9 @@ export function App() {
         imageSources={settings.imageSources}
         allowNSFW={settings.allowNSFW}
         matchTimeOfDay={settings.matchTimeOfDay}
+        matchWeather={settings.matchWeather}
+        transition={settings.wallpaperTransition}
+        autoContrast={settings.autoContrast}
         imageFitMode={settings.imageFitMode}
         imageAspectPreference={settings.imageAspectPreference}
         letterboxFillMode={settings.letterboxFillMode}
@@ -452,6 +466,7 @@ export function App() {
       {isUpdatePending ? (
         <UpdateNotice msRemaining={msRemaining} onApply={applyUpdate} />
       ) : null}
+      <LocalFolderWarning />
       {isSettingsOpen ? (
         <Suspense fallback={null}>
           <SettingsModal />

@@ -42,6 +42,50 @@
   opacity: 0.5;
 }
 
+/* Cross-fading transitions: the incoming image fades in over the outgoing
+   one, which stays underneath (later in the DOM wins at equal z-index). */
+.background-image.transition-crossfade {
+  animation: wallpaper-fade-in 1.2s ease both;
+}
+
+/* Ken Burns: the same fade, then a slow drift and zoom while it is shown. */
+.background-image.transition-kenburns {
+  animation:
+    wallpaper-fade-in 1.2s ease both,
+    wallpaper-kenburns 40s ease-in-out 1.2s infinite alternate;
+}
+
+.background-image.transition-none {
+  transition: none;
+}
+
+@keyframes wallpaper-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wallpaper-kenburns {
+  from {
+    transform: translateX(-50%) scale(1);
+  }
+  to {
+    transform: translateX(-51.5%) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .background-image,
+  .background-image.transition-crossfade,
+  .background-image.transition-kenburns {
+    animation: none;
+    transition: none;
+  }
+}
+
 .background-overlay {
   position: absolute;
   top: 0;

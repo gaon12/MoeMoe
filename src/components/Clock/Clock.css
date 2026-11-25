@@ -34,6 +34,38 @@
   font-family: "Noto Serif KR", "Malgun Myeongjo", serif;
 }
 
+/* Auto contrast (see useBackdropBrightness): shade behind the clock when the
+   wallpaper there is bright enough to swallow white text. */
+.clock-container {
+  transition:
+    text-shadow 0.6s ease,
+    background 0.6s ease;
+  border-radius: 2rem;
+  padding: 0.5rem 2rem;
+}
+
+:root[data-backdrop="bright"] .clock-container {
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.55),
+    0 6px 28px rgba(0, 0, 0, 0.6);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.26) 0%,
+    rgba(0, 0, 0, 0) 70%
+  );
+}
+
+:root[data-backdrop="very-bright"] .clock-container {
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.7),
+    0 6px 32px rgba(0, 0, 0, 0.75);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0) 72%
+  );
+}
+
 @media (max-width: 768px) {
   .clock-time {
     font-size: clamp(3.25rem, 17vw, 5rem);

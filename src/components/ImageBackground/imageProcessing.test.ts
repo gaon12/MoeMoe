@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { averageRgbSamples, extractEdgeColor } from "./imageProcessing.ts";
+import {
+  averageRgbSamples,
+  classifyBrightness,
+  extractEdgeColor,
+} from "./imageProcessing.ts";
 
 describe("edge color processing", () => {
   afterEach(() => {
@@ -46,5 +50,14 @@ describe("edge color processing", () => {
     expect(canvas.width).toBe(2);
     expect(canvas.height).toBe(2);
     expect(context.drawImage).toHaveBeenCalledWith(image, 0, 0);
+  });
+});
+
+describe("backdrop brightness", () => {
+  it("buckets luminance into contrast levels", () => {
+    expect(classifyBrightness(null)).toBe("dark");
+    expect(classifyBrightness(0.2)).toBe("dark");
+    expect(classifyBrightness(0.6)).toBe("bright");
+    expect(classifyBrightness(0.9)).toBe("very-bright");
   });
 });

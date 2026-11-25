@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import type { AnimeImage } from "../../types/image.ts";
 import type { ImageFitMode, LetterboxFillMode } from "../../types/settings.ts";
-import { extractEdgeColor, loadReadableImage } from "./imageProcessing.ts";
+import { extractEdgeColor, getReadableWallpaper } from "./imageProcessing.ts";
 import { DEFAULT_LETTERBOX_COLOR } from "./imageMetadata.ts";
 
 /**
@@ -28,16 +28,11 @@ export function useLetterboxColor(
     const controller = new AbortController();
     const update = async () => {
       try {
-        let readable = preloadedElementRef.current;
-        if (
-          !readable ||
-          (!image.isLocal && readable.crossOrigin !== "anonymous")
-        ) {
-          readable = await loadReadableImage(
-            image.proxiedUrl ?? image.url,
-            controller.signal,
-          );
-        }
+        const readable = await getReadableWallpaper(
+          image,
+          preloadedElementRef.current,
+          controller.signal,
+        );
         if (!controller.signal.aborted) {
           setColor(extractEdgeColor(readable));
         }

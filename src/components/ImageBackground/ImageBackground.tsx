@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useImperativeHandle,
   useState,
   type RefObject,
@@ -10,6 +11,7 @@ import type {
   ImageAspectPreference,
   ImageFitMode,
   LetterboxFillMode,
+  WallpaperTransition,
 } from "../../types/settings.ts";
 import type { WallpaperFeedback } from "../../utils/wallpaperPreferences.ts";
 import { getSafeHttpsUrl } from "../../utils/safeUrl.ts";
@@ -23,11 +25,21 @@ import {
   getLetterboxBackgroundColor,
   toCssUrl,
 } from "./imageMetadata.ts";
+import { useBackdropBrightness } from "./useBackdropBrightness.ts";
 import { useLetterboxColor } from "./useLetterboxColor.ts";
 import { useWallpaperLoader } from "./useWallpaperLoader.ts";
 import "./ImageBackground.css";
 
 const COPY_STATE_RESET_DELAY_MS = 2000;
+/** Matches the fade in ImageBackground.css. */
+const CROSSFADE_MS = 1200;
+/** How long the outgoing animation runs before the new image is swapped in. */
+const TRANSITION_DELAYS: Record<WallpaperTransition, number> = {
+  blur: 300,
+  crossfade: 0,
+  kenburns: 0,
+  none: 0,
+};
 const DEFAULT_SOURCES: readonly ImageSource[] = ["moemoe", "pic_re"];
 const NO_URLS: readonly string[] = [];
 const NO_FEEDBACK: readonly WallpaperFeedback[] = [];
@@ -38,6 +50,9 @@ interface ImageBackgroundProps {
   imageSources?: readonly ImageSource[];
   allowNSFW?: boolean;
   matchTimeOfDay?: boolean;
+  matchWeather?: boolean;
+  transition?: WallpaperTransition;
+  autoContrast?: boolean;
   imageFitMode?: ImageFitMode;
   imageAspectPreference?: ImageAspectPreference;
   letterboxFillMode?: LetterboxFillMode;
@@ -47,6 +62,36 @@ interface ImageBackgroundProps {
   excludedUrls?: readonly string[];
   feedback?: readonly WallpaperFeedback[];
   ref?: RefObject<ImageBackgroundHandle | null>;
+}
+
+/**
+ * The wallpaper being replaced, kept on screen under the new one while it
+ * fades in, for the cross-fading transitions.
+ */
+function useOutgoingImage(
+  current: AnimeImage | null,
+  transition: WallpaperTransition,
+): AnimeImage | null {
+  const [shown, setShown] = useState<AnimeImage | null>(current);
+  const [outgoing, setOutgoing] = useState<AnimeImage | null>(null);
+  const fades = transition === "crossfade" || transition === "kenburns";
+
+  // Adjusting state during render, the React-recommended way to derive state
+  // from a changed prop without an extra commit.
+  if (current !== shown) {
+    setOutgoing(fades ? shown : null);
+    setShown(current);
+  }
+
+  useEffect(() => {
+    if (!outgoing) {
+      return;
+    }
+    const timer = globalThis.setTimeout(() => setOutgoing(null), CROSSFADE_MS);
+    return () => globalThis.clearTimeout(timer);
+  }, [outgoing]);
+
+  return outgoing;
 }
 
 /** Copies `text`, reporting the outcome and resetting it after a moment. */
@@ -75,6 +120,9 @@ export const ImageBackground = ({
   imageSources = DEFAULT_SOURCES,
   allowNSFW = false,
   matchTimeOfDay = true,
+  matchWeather = true,
+  transition = "blur",
+  autoContrast = true,
   imageFitMode = "contain",
   imageAspectPreference = "screen",
   letterboxFillMode = "blur",
@@ -99,6 +147,8 @@ export const ImageBackground = ({
     allowNSFW,
     aspectPreference: imageAspectPreference,
     matchTimeOfDay,
+    matchWeather,
+    transitionDelayMs: TRANSITION_DELAYS[transition],
     excludedUrls,
     feedback,
     onImageLoad,
@@ -110,6 +160,8 @@ export const ImageBackground = ({
     imageFitMode,
     letterboxFillMode,
   );
+  useBackdropBrightness(currentImage, preloadedElementRef, autoContrast);
+  const outgoingImage = useOutgoingImage(currentImage, transition);
   const errorCopy = useCopyToClipboard();
   const metadataCopy = useCopyToClipboard();
   const [isMetadataOpen, setIsMetadataOpen] = useState(false);
@@ -236,10 +288,31 @@ export const ImageBackground = ({
               />
             )}
 
+            {outgoingImage ? (
+              <img
+                key={`out-${outgoingImage.url}`}
+                src={outgoingImage.url}
+                alt=""
+                className="background-image background-image-outgoing"
+                style={{ objectFit: imageFitMode, objectPosition }}
+                aria-hidden="true"
+              />
+            ) : null}
             <img
+              // A fresh element per wallpaper replays the fade-in; the blur
+              // transition instead needs one element whose filter relaxes.
+              key={
+                transition === "crossfade" || transition === "kenburns"
+                  ? currentImage.url
+                  : "wallpaper"
+              }
               src={currentImage.url}
               alt="Anime Background"
-              className={`background-image ${isTransitioning ? "transitioning" : ""}`}
+              className={[
+                "background-image",
+                `transition-${transition}`,
+                isTransitioning && transition === "blur" ? "transitioning" : "",
+              ].join(" ")}
               style={{ objectFit: imageFitMode, objectPosition }}
               onError={handleImageError}
               aria-hidden="true"

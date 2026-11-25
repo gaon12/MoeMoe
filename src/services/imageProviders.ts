@@ -18,7 +18,11 @@ import {
   withCacheBust,
 } from "./imageApiUtils.ts";
 import { fetchRandomUserImage } from "./userImageStore.ts";
-import { pickBuiltinWallpaper, type DayPeriod } from "./builtinWallpapers.ts";
+import {
+  pickBuiltinWallpaper,
+  type WallpaperContext,
+} from "./builtinWallpapers.ts";
+import { fetchFromLocalFolder } from "./localFolderSource.ts";
 import { fetchFromMoebooru } from "./moebooruProviders.ts";
 import { formatDanbooruTag } from "./danbooruTags.ts";
 import { isSafeHttpsUrl, isSafeImageUrl } from "../utils/safeUrl.ts";
@@ -616,8 +620,11 @@ let lastBuiltinUrl: string | undefined;
  * origin, so it works when every third-party provider is down -- unlike the
  * random stock photo the fallback used to be.
  */
-function fetchFromBuiltin(period?: DayPeriod): AnimeImage {
-  const image = pickBuiltinWallpaper({ currentUrl: lastBuiltinUrl, period });
+function fetchFromBuiltin(context: WallpaperContext): AnimeImage {
+  const image = pickBuiltinWallpaper({
+    currentUrl: lastBuiltinUrl,
+    ...context,
+  });
   lastBuiltinUrl = image.url;
   return image;
 }
@@ -647,7 +654,11 @@ export async function fetchRandomImage(
 ): Promise<AnimeImage> {
   let { source } = config;
   const { allowNSFW = false } = config;
-  const { signal, dayPeriod } = config;
+  const { signal } = config;
+  const wallpaperContext: WallpaperContext = {
+    period: config.dayPeriod,
+    weather: config.weather,
+  };
   const aspect: ImageAspectRequest | undefined = config.aspectPreference
     ? { preference: config.aspectPreference, viewport: config.viewport }
     : undefined;
@@ -725,13 +736,16 @@ export async function fetchRandomImage(
       );
 
     case "moemoe":
-      return validateProviderImage(fetchFromBuiltin(dayPeriod), source);
+      return validateProviderImage(fetchFromBuiltin(wallpaperContext), source);
 
     case "user_uploads":
       return validateProviderImage(await fetchRandomUserImage(signal), source);
 
+    case "local_folder":
+      return validateProviderImage(await fetchFromLocalFolder(signal), source);
+
     case "fallback":
-      return validateProviderImage(fetchFromBuiltin(dayPeriod), source);
+      return validateProviderImage(fetchFromBuiltin(wallpaperContext), source);
 
     default:
       throw new Error(`Unknown image source: ${source}`);

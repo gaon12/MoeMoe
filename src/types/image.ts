@@ -42,6 +42,7 @@ export type ImageSource =
   | "yandere" // yande.re
   | "moemoe" // wallpapers bundled with the app
   | "user_uploads"
+  | "local_folder" // a folder picked with the File System Access API
   | "random"
   | "fallback";
 
@@ -62,6 +63,7 @@ export const ALL_IMAGE_SOURCES: ImageSource[] = [
   "yandere",
   "moemoe",
   "user_uploads",
+  "local_folder",
 ];
 
 /**

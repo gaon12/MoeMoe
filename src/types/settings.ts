@@ -35,6 +35,15 @@ export const LETTERBOX_FILL_MODES = [
 ] as const;
 export type LetterboxFillMode = (typeof LETTERBOX_FILL_MODES)[number];
 
+/** How one wallpaper gives way to the next. */
+export const WALLPAPER_TRANSITIONS = [
+  "blur",
+  "crossfade",
+  "kenburns",
+  "none",
+] as const;
+export type WallpaperTransition = (typeof WALLPAPER_TRANSITIONS)[number];
+
 /** What clicking a saved wallpaper in the favourites gallery does. */
 export const FAVORITE_CLICK_ACTIONS = ["apply", "openSource"] as const;
 export type FavoriteClickAction = (typeof FAVORITE_CLICK_ACTIONS)[number];
@@ -107,6 +116,11 @@ export interface AppSettings {
   allowNSFW: boolean;
   /** Prefer bundled wallpapers that depict the current time of day. */
   matchTimeOfDay: boolean;
+  /** Prefer bundled wallpapers that depict the current weather. */
+  matchWeather: boolean;
+  wallpaperTransition: WallpaperTransition;
+  /** Shade the clock and widgets when the wallpaper behind them is bright. */
+  autoContrast: boolean;
   imageFitMode: ImageFitMode;
   imageAspectPreference: ImageAspectPreference;
   letterboxFillMode: LetterboxFillMode;
@@ -150,6 +164,9 @@ export const defaultSettings: AppSettings = {
   imageSources: ["moemoe", "pic_re"],
   allowNSFW: false,
   matchTimeOfDay: true,
+  matchWeather: true,
+  wallpaperTransition: "blur",
+  autoContrast: true,
   imageFitMode: "contain",
   imageAspectPreference: "screen",
   letterboxFillMode: "blur",

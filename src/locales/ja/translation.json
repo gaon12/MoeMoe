@@ -89,7 +89,8 @@
       "random": "ランダム",
       "selectAll": "すべて選択",
       "deselectAll": "すべて解除",
-      "atLeastOne": "少なくとも1つのソースを選択してください。"
+      "atLeastOne": "少なくとも1つのソースを選択してください。",
+      "localFolder": "ローカルフォルダー"
     },
     "userImages": {
       "title": "ユーザー画像",
@@ -117,7 +118,7 @@
       "allowNSFW": "NSFWコンテンツを許可",
       "nsfwWarning": "成人向けコンテンツが含まれる場合があります。慎重に選択してください。",
       "timeOfDay": "MoeMoe オリジナルを時間帯に合わせる",
-      "timeOfDayHint": "朝・昼・夕方・夜のうち、今の時間帯に合うオリジナル壁紙を選び、時間帯が変わると表示中のオリジナル壁紙も切り替えます。",
+      "timeOfDayHint": "今の時間帯(夜明け4時・朝6時・昼10時・夕方17時・夜20時から)に合うオリジナル壁紙を選び、時間帯が変わると表示中のオリジナル壁紙も切り替えます。",
       "fitMode": "画像フィットモード",
       "fitCover": "画面いっぱい（切り抜き）",
       "fitContain": "画像全体を表示（余白あり）",
@@ -135,7 +136,18 @@
       "customColor": "カスタムカラー",
       "autoRefresh": "自動更新",
       "autoRefreshInterval": "更新間隔",
-      "autoRefreshDisabled": "無効"
+      "autoRefreshDisabled": "無効",
+      "weather": "MoeMoe オリジナルを天気に合わせる",
+      "weatherHint": "晴れ・曇り・霧・雨・雪・雷雨のうち、今の天気に合う絵を選びます。ウィジェットタブに WeatherAPI キーが必要で、天気は30分ごとに更新されます。",
+      "transition": "壁紙の切り替え効果",
+      "transitions": {
+        "blur": "ぼかし",
+        "crossfade": "クロスフェード",
+        "kenburns": "ケン・バーンズ(ゆっくりズーム・パン)",
+        "none": "なし"
+      },
+      "autoContrast": "壁紙に合わせて時計のコントラストを自動調整",
+      "autoContrastHint": "時計の背後が明るいとき、時計とウィジェットに影と半透明の背景を加えて文字を読みやすくします。"
     },
     "widgets": {
       "title": "ウィジェット",
@@ -214,7 +226,8 @@
       "ok": "正常 · 最終確認 {{time}}",
       "failing": "{{failures}}回連続で失敗 ({{time}}): {{error}}",
       "needsProxy": "CORSプロキシが必要です (VITE_FIX_CORS_API_URL)",
-      "unchecked": "このセッションではまだ使用していません"
+      "unchecked": "このセッションではまだ使用していません",
+      "needsSetup": "設定が必要です: {{error}}"
     }
   },
   "buttons": {
@@ -343,5 +356,22 @@
   "fullscreen": {
     "installHint": "iOS Safari はウェブページの全画面表示に対応していません。共有 → ホーム画面に追加すると、ブラウザのバーなしで起動します。",
     "dismissHint": "閉じる"
+  },
+  "localFolder": {
+    "title": "ローカルフォルダー",
+    "description": "このコンピューターのフォルダーを1つ選び、その中(サブフォルダーを含む)の JPEG・PNG・WebP・AVIF・GIF 画像を壁紙に使います。ファイルはアップロードされず、このブラウザー内でのみ読み込まれます。",
+    "none": "フォルダーが選択されていません。",
+    "ready": "{{name}} · 画像 {{count}} 枚",
+    "needsPermission": "{{name}} · ブラウザーを再起動した後は、もう一度アクセスを許可する必要があります。",
+    "choose": "フォルダーを選択",
+    "change": "別のフォルダーを選択",
+    "regrant": "アクセスを再許可",
+    "forget": "フォルダーの接続を解除",
+    "unsupported": {
+      "title": "このブラウザーではローカルフォルダーを使えません",
+      "description": "ローカルフォルダーのソースは Chrome や Edge などの Chromium 系ブラウザーでのみ動作します。設定のインポートなどでオンになっていますが、このブラウザーでは読み込めないため、他のソースだけを使います。",
+      "remove": "ローカルフォルダーをオフにする",
+      "keep": "そのままにする"
+    }
   }
 }

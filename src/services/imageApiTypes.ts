@@ -1,6 +1,6 @@
 import type { ImageDimensions, ImageSource } from "../types/image.ts";
 import type { ImageAspectPreference } from "../types/settings.ts";
-import type { DayPeriod } from "./builtinWallpapers.ts";
+import type { DayPeriod, WallpaperWeather } from "./builtinWallpapers.ts";
 
 /**
  * Configuration for image fetching
@@ -16,6 +16,8 @@ export interface ImageApiConfig {
    * providers ignore it. Unset means "do not match".
    */
   dayPeriod?: DayPeriod;
+  /** Weather to match, with the same rules as `dayPeriod`. */
+  weather?: WallpaperWeather;
   signal?: AbortSignal;
 }
 

@@ -15,6 +15,7 @@ import {
   LANGUAGES,
   LETTERBOX_FILL_MODES,
   THEME_MODES,
+  WALLPAPER_TRANSITIONS,
   WIDGET_TYPES,
   type AppSettings,
   type UiVisibilitySettings,
@@ -33,6 +34,9 @@ const SETTINGS_KEYS: ReadonlySet<string> = new Set<keyof AppSettings>([
   "allowNSFW",
   // biome-ignore lint/security/noSecrets: a settings field name, not a credential.
   "matchTimeOfDay",
+  "matchWeather",
+  "wallpaperTransition",
+  "autoContrast",
   "imageFitMode",
   "imageAspectPreference",
   "letterboxFillMode",
@@ -211,6 +215,13 @@ function sanitizeSettings(
       candidate.matchTimeOfDay,
       fallback.matchTimeOfDay,
     ),
+    matchWeather: booleanValue(candidate.matchWeather, fallback.matchWeather),
+    wallpaperTransition: enumValue(
+      candidate.wallpaperTransition,
+      WALLPAPER_TRANSITIONS,
+      fallback.wallpaperTransition,
+    ),
+    autoContrast: booleanValue(candidate.autoContrast, fallback.autoContrast),
     imageFitMode: enumValue(
       candidate.imageFitMode,
       IMAGE_FIT_MODES,

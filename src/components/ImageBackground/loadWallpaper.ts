@@ -1,6 +1,9 @@
 import { fetchRandomImage } from "../../services/imageProviders.ts";
 import type { ImageApiConfig } from "../../services/imageApiTypes.ts";
-import type { DayPeriod } from "../../services/builtinWallpapers.ts";
+import type {
+  DayPeriod,
+  WallpaperWeather,
+} from "../../services/builtinWallpapers.ts";
 import {
   isProviderCoolingDown,
   recordProviderFailure,
@@ -41,6 +44,8 @@ interface WallpaperRequest {
   viewport: ImageDimensions;
   /** Time of day the bundled wallpapers should match, if any. */
   dayPeriod?: DayPeriod;
+  /** Weather the bundled wallpapers should match, if any. */
+  weather?: WallpaperWeather;
   excludedUrls: readonly string[];
   feedback: readonly WallpaperFeedback[];
   /** The wallpaper on screen, which a new load should not repeat. */
@@ -179,6 +184,7 @@ async function loadWallpaper(
             aspectPreference: request.aspectPreference,
             viewport: request.viewport,
             dayPeriod: request.dayPeriod,
+            weather: request.weather,
             signal: attemptSignal,
           }),
       );

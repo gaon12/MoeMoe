@@ -11,11 +11,14 @@ import {
   IMAGE_ASPECT_PREFERENCES,
   IMAGE_FIT_MODES,
   LETTERBOX_FILL_MODES,
+  WALLPAPER_TRANSITIONS,
   type AppSettings,
 } from "../../types/settings.ts";
 import { isOneOf } from "../../utils/typeGuards.ts";
 import { ALL_IMAGE_SOURCES, type ImageSource } from "../../types/image.ts";
 import { UserImageManager } from "./UserImageManager.tsx";
+import { LocalFolderManager } from "./LocalFolderManager.tsx";
+import { isLocalFolderSupported } from "../../services/localFolderSource.ts";
 import { ProviderStatusBadge } from "./ProviderStatusBadge.tsx";
 
 const AUTO_REFRESH_INTERVAL_OPTIONS = ["30", "60", "120", "300", "600"];
@@ -66,23 +69,31 @@ export const SettingsImageTab = ({
 
   const handleImageSourceChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
-      const source = event.currentTarget.dataset.source as
-        | ImageSource
-        | undefined;
-      if (source) {
+      const { source } = event.currentTarget.dataset;
+      if (isOneOf(source, ALL_IMAGE_SOURCES)) {
         toggleImageSource(source);
       }
     },
     [toggleImageSource],
   );
 
-  const allSourceValues = ALL_IMAGE_SOURCES;
+  const localFolderSupported = isLocalFolderSupported();
+  // Hidden where it cannot work. Still listed if it was switched on anyway
+  // (an imported settings file), so it can be switched off here.
+  const allSourceValues = ALL_IMAGE_SOURCES.filter(
+    (source) =>
+      source !== "local_folder" ||
+      localFolderSupported ||
+      localSettings.imageSources.includes("local_folder"),
+  );
 
   const selectAllSources = () =>
     setLocalSettings({
       ...localSettings,
       imageSources: allSourceValues.filter(
-        (source) => source !== "user_uploads" || userImageCount > 0,
+        (source) =>
+          (source !== "user_uploads" || userImageCount > 0) &&
+          (source !== "local_folder" || localFolderSupported),
       ),
     });
   const deselectAllSources = () =>
@@ -102,6 +113,7 @@ export const SettingsImageTab = ({
     yandere: "settings.imageSource.yandere",
     moemoe: "settings.imageSource.moemoe",
     user_uploads: "settings.imageSource.userUploads",
+    local_folder: "settings.imageSource.localFolder",
   };
 
   const handleUserImagesAdded = useCallback(() => {
@@ -127,6 +139,57 @@ export const SettingsImageTab = ({
     });
     onUserImagesAvailabilityChange(false);
   }, [onUserImagesAvailabilityChange, setLocalSettings]);
+
+  const handleFolderReady = useCallback(() => {
+    setLocalSettings((current) => ({
+      ...current,
+      imageSources: current.imageSources.includes("local_folder")
+        ? current.imageSources
+        : [...current.imageSources, "local_folder"],
+    }));
+  }, [setLocalSettings]);
+
+  const handleFolderRemoved = useCallback(() => {
+    setLocalSettings((current) => {
+      const remaining = current.imageSources.filter(
+        (source) => source !== "local_folder",
+      );
+      return {
+        ...current,
+        imageSources: remaining.length > 0 ? remaining : ["moemoe"],
+      };
+    });
+  }, [setLocalSettings]);
+
+  const handleMatchWeatherChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const matchWeather = event.currentTarget.checked;
+      setLocalSettings((current) => ({ ...current, matchWeather }));
+    },
+    [setLocalSettings],
+  );
+
+  const handleAutoContrastChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const autoContrast = event.currentTarget.checked;
+      setLocalSettings((current) => ({ ...current, autoContrast }));
+    },
+    [setLocalSettings],
+  );
+
+  const handleTransitionChange = useCallback(
+    (event: React.ChangeEvent<HTMLSelectElement>) => {
+      const { value } = event.currentTarget;
+      if (!isOneOf(value, WALLPAPER_TRANSITIONS)) {
+        return;
+      }
+      setLocalSettings((current) => ({
+        ...current,
+        wallpaperTransition: value,
+      }));
+    },
+    [setLocalSettings],
+  );
 
   const handleAllowNsfwChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -253,7 +316,10 @@ export const SettingsImageTab = ({
                   className="settings-checkbox"
                   checked={localSettings.imageSources.includes(source.value)}
                   disabled={
-                    source.value === "user_uploads" && userImageCount === 0
+                    (source.value === "user_uploads" && userImageCount === 0) ||
+                    (source.value === "local_folder" &&
+                      !localFolderSupported &&
+                      !localSettings.imageSources.includes("local_folder"))
                   }
                   onChange={handleImageSourceChange}
                 />
@@ -283,6 +349,13 @@ export const SettingsImageTab = ({
           onLastImageRemoved={handleLastUserImageRemoved}
         />
 
+        {localFolderSupported ? (
+          <LocalFolderManager
+            onFolderReady={handleFolderReady}
+            onFolderRemoved={handleFolderRemoved}
+          />
+        ) : null}
+
         <div className="settings-option">
           <div className="settings-checkbox-group">
             <input
@@ -304,6 +377,66 @@ export const SettingsImageTab = ({
               // biome-ignore lint/security/noSecrets: a translation key, not a credential.
               t("settings.image.timeOfDayHint")
             }
+          </p>
+        </div>
+
+        <div className="settings-option">
+          <div className="settings-checkbox-group">
+            <input
+              type="checkbox"
+              id={`${idPrefix}-match-weather`}
+              className="settings-checkbox"
+              checked={localSettings.matchWeather}
+              onChange={handleMatchWeatherChange}
+            />
+            <label
+              htmlFor={`${idPrefix}-match-weather`}
+              className="settings-checkbox-label"
+            >
+              {t("settings.image.weather")}
+            </label>
+          </div>
+          <p className="settings-description">
+            {t("settings.image.weatherHint")}
+          </p>
+        </div>
+
+        <div className="settings-option">
+          <label htmlFor={`${idPrefix}-transition`} className="settings-label">
+            {t("settings.image.transition")}
+          </label>
+          <select
+            id={`${idPrefix}-transition`}
+            className="settings-select"
+            value={localSettings.wallpaperTransition}
+            onChange={handleTransitionChange}
+          >
+            {WALLPAPER_TRANSITIONS.map((value) => (
+              <option key={value} value={value}>
+                {t(`settings.image.transitions.${value}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="settings-option">
+          <div className="settings-checkbox-group">
+            <input
+              type="checkbox"
+              id={`${idPrefix}-auto-contrast`}
+              className="settings-checkbox"
+              checked={localSettings.autoContrast}
+              onChange={handleAutoContrastChange}
+            />
+            <label
+              htmlFor={`${idPrefix}-auto-contrast`}
+              className="settings-checkbox-label"
+            >
+              {t("settings.image.autoContrast")}
+            </label>
+          </div>
+          <p className="settings-description">
+            {t("settings.image.autoContrastHint")}
           </p>
         </div>
 

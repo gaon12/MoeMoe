@@ -89,7 +89,8 @@
       "random": "Random",
       "selectAll": "Select All",
       "deselectAll": "Deselect All",
-      "atLeastOne": "Select at least one source."
+      "atLeastOne": "Select at least one source.",
+      "localFolder": "Local folder"
     },
     "userImages": {
       "title": "User images",
@@ -117,7 +118,7 @@
       "allowNSFW": "Allow NSFW Content",
       "nsfwWarning": "May contain adult content. Choose carefully.",
       "timeOfDay": "Match MoeMoe Originals to the time of day",
-      "timeOfDayHint": "Picks the original wallpaper that suits the current part of the day (morning, day, evening, night) and swaps the one on screen when the period changes.",
+      "timeOfDayHint": "Picks the original wallpaper that suits the current part of the day (dawn from 4:00, morning 6:00, day 10:00, evening 17:00, night 20:00) and swaps the one on screen when the period changes.",
       "fitMode": "Image Fit Mode",
       "fitCover": "Fill Screen (Crops)",
       "fitContain": "Show Full Image (Letterbox)",
@@ -135,7 +136,18 @@
       "customColor": "Custom Color",
       "autoRefresh": "Auto Refresh",
       "autoRefreshInterval": "Refresh Interval",
-      "autoRefreshDisabled": "Disabled"
+      "autoRefreshDisabled": "Disabled",
+      "weather": "Match MoeMoe Originals to the weather",
+      "weatherHint": "Picks the painting for the current weather: clear, cloudy, fog, rain, snow or thunderstorm. Needs a WeatherAPI key in the Widgets tab; the weather is refreshed every 30 minutes.",
+      "transition": "Wallpaper transition",
+      "transitions": {
+        "blur": "Blur",
+        "crossfade": "Crossfade",
+        "kenburns": "Ken Burns (slow zoom and pan)",
+        "none": "None"
+      },
+      "autoContrast": "Adjust clock contrast to the wallpaper",
+      "autoContrastHint": "When the wallpaper behind the clock is bright, adds shadow and a translucent backing to the clock and widgets so the text stays readable."
     },
     "widgets": {
       "title": "Widgets",
@@ -214,7 +226,8 @@
       "ok": "Working · last checked {{time}}",
       "failing": "Failed {{failures}} time(s) in a row ({{time}}): {{error}}",
       "needsProxy": "Needs a CORS proxy to work (VITE_FIX_CORS_API_URL)",
-      "unchecked": "Not used yet this session"
+      "unchecked": "Not used yet this session",
+      "needsSetup": "Needs setup: {{error}}"
     }
   },
   "buttons": {
@@ -343,5 +356,22 @@
   "fullscreen": {
     "installHint": "iOS Safari cannot put a web page fullscreen. Add MoeMoe to your Home Screen (Share → Add to Home Screen) to run it without the browser bars.",
     "dismissHint": "Dismiss"
+  },
+  "localFolder": {
+    "title": "Local folder",
+    "description": "Pick a folder on this computer and use the JPEG, PNG, WebP, AVIF and GIF images in it (including subfolders) as wallpapers. Nothing is uploaded; the files are only read inside this browser.",
+    "none": "No folder selected.",
+    "ready": "{{name}} · {{count}} images",
+    "needsPermission": "{{name}} · after the browser restarts, access has to be allowed once more.",
+    "choose": "Choose folder",
+    "change": "Choose another folder",
+    "regrant": "Allow access again",
+    "forget": "Disconnect folder",
+    "unsupported": {
+      "title": "Local folders are not available in this browser",
+      "description": "The local folder source only works in Chromium-based browsers such as Chrome or Edge. It is switched on (for example by imported settings), but this browser cannot read from it, so only your other sources will be used.",
+      "remove": "Turn off local folder",
+      "keep": "Keep it"
+    }
   }
 }

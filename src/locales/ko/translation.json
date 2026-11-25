@@ -89,7 +89,8 @@
       "random": "랜덤",
       "selectAll": "전체 선택",
       "deselectAll": "전체 해제",
-      "atLeastOne": "최소 한 개 이상의 소스를 선택하세요."
+      "atLeastOne": "최소 한 개 이상의 소스를 선택하세요.",
+      "localFolder": "로컬 폴더"
     },
     "userImages": {
       "title": "사용자 이미지",
@@ -117,7 +118,7 @@
       "allowNSFW": "NSFW 콘텐츠 허용",
       "nsfwWarning": "성인 콘텐츠가 포함될 수 있습니다. 신중하게 선택하세요.",
       "timeOfDay": "시간대에 맞는 오리지널 배경화면",
-      "timeOfDayHint": "MoeMoe 오리지널 중 지금 시간대(아침·낮·저녁·밤)에 어울리는 그림을 고르고, 시간대가 바뀌면 화면의 오리지널 배경화면도 바꿉니다.",
+      "timeOfDayHint": "MoeMoe 오리지널 중 지금 시간대(새벽 4시·아침 6시·낮 10시·저녁 17시·밤 20시부터)에 어울리는 그림을 고르고, 시간대가 바뀌면 화면의 오리지널 배경화면도 바꿉니다.",
       "fitMode": "이미지 맞춤 모드",
       "fitCover": "화면 채움 (잘림)",
       "fitContain": "전체 이미지 보기 (여백)",
@@ -135,7 +136,18 @@
       "customColor": "사용자 지정 색상",
       "autoRefresh": "자동 새로고침",
       "autoRefreshInterval": "새로고침 간격",
-      "autoRefreshDisabled": "비활성화"
+      "autoRefreshDisabled": "비활성화",
+      "weather": "날씨에 맞는 오리지널 배경화면",
+      "weatherHint": "맑음·흐림·안개·비·눈·뇌우 중 지금 날씨에 맞는 그림을 고릅니다. 위젯 탭에 WeatherAPI 키가 있어야 하고, 날씨는 30분마다 갱신합니다.",
+      "transition": "배경화면 전환 효과",
+      "transitions": {
+        "blur": "블러",
+        "crossfade": "크로스페이드",
+        "kenburns": "켄 번즈 (천천히 확대·이동)",
+        "none": "없음"
+      },
+      "autoContrast": "배경에 맞춰 시계 대비 자동 조절",
+      "autoContrastHint": "시계 뒤 배경이 밝으면 시계와 위젯에 그림자와 반투명 배경을 더해 글자가 묻히지 않게 합니다."
     },
     "widgets": {
       "title": "위젯",
@@ -214,7 +226,8 @@
       "ok": "정상 · 마지막 확인 {{time}}",
       "failing": "연속 {{failures}}회 실패 ({{time}}): {{error}}",
       "needsProxy": "CORS 프록시가 있어야 동작합니다 (VITE_FIX_CORS_API_URL)",
-      "unchecked": "이번 세션에서 아직 사용하지 않음"
+      "unchecked": "이번 세션에서 아직 사용하지 않음",
+      "needsSetup": "설정이 필요합니다: {{error}}"
     }
   },
   "buttons": {
@@ -343,5 +356,22 @@
   "fullscreen": {
     "installHint": "iOS Safari는 웹 페이지 전체화면을 지원하지 않습니다. 공유 → 홈 화면에 추가로 설치하면 브라우저 막대 없이 실행됩니다.",
     "dismissHint": "닫기"
+  },
+  "localFolder": {
+    "title": "로컬 폴더",
+    "description": "컴퓨터의 폴더 하나를 골라 그 안(하위 폴더 포함)의 JPEG·PNG·WebP·AVIF·GIF 이미지를 배경화면으로 씁니다. 파일은 업로드되지 않고 이 브라우저 안에서만 읽습니다.",
+    "none": "선택한 폴더가 없습니다.",
+    "ready": "{{name}} · 이미지 {{count}}장",
+    "needsPermission": "{{name}} · 브라우저를 다시 열면 접근 권한을 한 번 더 허용해야 합니다.",
+    "choose": "폴더 선택",
+    "change": "다른 폴더 선택",
+    "regrant": "접근 다시 허용",
+    "forget": "폴더 연결 해제",
+    "unsupported": {
+      "title": "이 브라우저에서는 로컬 폴더를 쓸 수 없습니다",
+      "description": "로컬 폴더 소스는 Chrome·Edge 같은 Chromium 계열 브라우저에서만 동작합니다. 설정 가져오기 등으로 켜져 있지만, 이 브라우저에서는 이 소스에서 이미지를 가져오지 못하고 다른 소스만 사용합니다.",
+      "remove": "로컬 폴더 소스 끄기",
+      "keep": "그대로 두기"
+    }
   }
 }
