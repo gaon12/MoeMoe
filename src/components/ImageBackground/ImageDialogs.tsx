@@ -83,16 +83,16 @@ function ImageErrorDialog({
           <button
             type="button"
             className="error-modal-button secondary"
-            onClick={onClose}
+            onClick={onRetry}
           >
-            {t("image.metadata.close")}
+            {t("image.error.retry")}
           </button>
           <button
             type="button"
             className="error-modal-button secondary"
-            onClick={onRetry}
+            onClick={onClose}
           >
-            {t("image.error.retry")}
+            {t("image.metadata.close")}
           </button>
         </div>
       </div>
