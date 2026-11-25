@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  buildLatestCommitUrl,
   decideUpdateAction,
-  parseGithubRepository,
-  parseLatestCommitSha,
+  parseDeployedCommit,
   parseUpdateReloadAttempt,
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_FIRST_CHECK_DELAY_MS,
+  UPDATE_MANIFEST_PATH,
   UPDATE_RELOAD_DELAY_MS,
   UPDATE_STORAGE_KEY,
 } from "../utils/appUpdate.ts";
@@ -38,8 +37,8 @@ function recordReloadAttempt(sha: string) {
 }
 
 /**
- * Watches the repository for a commit newer than the one this bundle was built
- * from, then reloads after a notice period.
+ * Watches the deployed build manifest for a commit other than the one this
+ * bundle was built from, then reloads after a notice period.
  *
  * The build's commit is compiled in by Vite. When it is unavailable -- a build
  * from a source tarball, or one made outside a git checkout -- the check stays
@@ -76,16 +75,13 @@ export function useAppUpdate(enabled: boolean) {
     reload();
   }, []);
 
-  // `import.meta.env` is fixed at build time, so this is resolved once. A
-  // fresh object each render would restart the polling effect every render.
-  const repository = useMemo(
-    () => parseGithubRepository(import.meta.env.VITE_GITHUB_REPO_URL),
-    [],
-  );
-  const isCheckable = enabled && Boolean(repository) && Boolean(__APP_COMMIT__);
+  // The dev server has no manifest, and a build without a known commit has
+  // nothing to compare against.
+  const isCheckable =
+    enabled && import.meta.env.PROD && Boolean(__APP_COMMIT__);
 
   useEffect(() => {
-    if (!(isCheckable && repository)) {
+    if (!isCheckable) {
       return;
     }
 
@@ -100,19 +96,16 @@ export function useAppUpdate(enabled: boolean) {
       }
 
       try {
-        const response = await fetchWithTimeout(
-          buildLatestCommitUrl(repository),
-          {
-            headers: { Accept: "application/vnd.github+json" },
-            cache: "no-store",
-            signal: controller.signal,
-          },
-        );
+        const response = await fetchWithTimeout(UPDATE_MANIFEST_PATH, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!response.ok) {
           return;
         }
 
-        const remoteCommit = parseLatestCommitSha(await response.json());
+        const remoteCommit = parseDeployedCommit(await response.json());
         if (cancelled) {
           return;
         }
@@ -130,8 +123,8 @@ export function useAppUpdate(enabled: boolean) {
         setMsRemaining(UPDATE_RELOAD_DELAY_MS);
         setReloadDeadline(Date.now() + UPDATE_RELOAD_DELAY_MS);
       } catch {
-        // An unreachable or rate-limited API is not worth surfacing. The next
-        // check tries again.
+        // An unreachable manifest is not worth surfacing. The next check tries
+        // again.
       }
     };
 
@@ -148,7 +141,7 @@ export function useAppUpdate(enabled: boolean) {
       clearTimeout(firstCheck);
       clearInterval(interval);
     };
-  }, [isCheckable, repository]);
+  }, [isCheckable]);
 
   useEffect(() => {
     if (reloadDeadline === null) {

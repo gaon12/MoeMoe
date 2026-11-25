@@ -1,65 +1,38 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildLatestCommitUrl,
   decideUpdateAction,
   isDifferentCommit,
-  parseGithubRepository,
-  parseLatestCommitSha,
+  parseDeployedCommit,
   parseUpdateReloadAttempt,
+  UPDATE_MANIFEST_PATH,
   UPDATE_RELOAD_COOLDOWN_MS,
 } from "./appUpdate.ts";
 
 const LOCAL = "a".repeat(40);
 const REMOTE = "b".repeat(40);
 
-describe("parseGithubRepository", () => {
-  it("reads the owner and repository name", () => {
-    expect(parseGithubRepository("https://github.com/gaon12/MoeMoe")).toEqual({
-      owner: "gaon12",
-      name: "MoeMoe",
-    });
-  });
-
-  it("tolerates a trailing slash and a .git suffix", () => {
-    expect(parseGithubRepository("https://github.com/gaon12/MoeMoe/")).toEqual({
-      owner: "gaon12",
-      name: "MoeMoe",
-    });
-    expect(
-      parseGithubRepository("https://github.com/gaon12/MoeMoe.git"),
-    ).toEqual({ owner: "gaon12", name: "MoeMoe" });
-  });
-
-  it("rejects anything that is not an https github repository URL", () => {
-    expect(parseGithubRepository("http://github.com/gaon12/MoeMoe")).toBeNull();
-    expect(
-      parseGithubRepository("https://gitlab.com/gaon12/MoeMoe"),
-    ).toBeNull();
-    expect(parseGithubRepository("https://github.com/gaon12")).toBeNull();
-    expect(parseGithubRepository("not a url")).toBeNull();
-    expect(parseGithubRepository(undefined)).toBeNull();
+describe("UPDATE_MANIFEST_PATH", () => {
+  it("is a same-origin path, so no third-party API is consulted", () => {
+    expect(UPDATE_MANIFEST_PATH.startsWith("/")).toBe(true);
+    expect(UPDATE_MANIFEST_PATH.startsWith("//")).toBe(false);
   });
 });
 
-describe("buildLatestCommitUrl", () => {
-  it("asks for the newest commit on the default branch", () => {
-    expect(buildLatestCommitUrl({ owner: "gaon12", name: "MoeMoe" })).toBe(
-      "https://api.github.com/repos/gaon12/MoeMoe/commits?per_page=1",
+describe("parseDeployedCommit", () => {
+  it("reads the commit the server is serving", () => {
+    expect(parseDeployedCommit({ commit: REMOTE })).toBe(REMOTE);
+    expect(parseDeployedCommit({ commit: LOCAL.slice(0, 7) })).toBe(
+      LOCAL.slice(0, 7),
     );
   });
-});
 
-describe("parseLatestCommitSha", () => {
-  it("reads the sha of the first entry", () => {
-    expect(parseLatestCommitSha([{ sha: LOCAL }, { sha: REMOTE }])).toBe(LOCAL);
-  });
-
-  it("rejects payloads that are not a commit list", () => {
-    expect(parseLatestCommitSha([])).toBeNull();
-    expect(parseLatestCommitSha({ sha: LOCAL })).toBeNull();
-    expect(parseLatestCommitSha(null)).toBeNull();
-    expect(parseLatestCommitSha([{ sha: "not-a-sha" }])).toBeNull();
-    expect(parseLatestCommitSha([{}])).toBeNull();
+  it("rejects manifests that do not carry a plain sha", () => {
+    expect(parseDeployedCommit(null)).toBeNull();
+    expect(parseDeployedCommit([{ commit: REMOTE }])).toBeNull();
+    expect(parseDeployedCommit({})).toBeNull();
+    expect(parseDeployedCommit({ commit: "" })).toBeNull();
+    expect(parseDeployedCommit({ commit: "not-a-sha" })).toBeNull();
+    expect(parseDeployedCommit({ commit: 42 })).toBeNull();
   });
 });
 
@@ -112,7 +85,7 @@ describe("decideUpdateAction", () => {
     ).toBe("current");
   });
 
-  it("schedules a reload when the repository has moved on", () => {
+  it("schedules a reload when the deployment has moved on", () => {
     expect(
       decideUpdateAction({
         localCommit: LOCAL,
@@ -123,8 +96,8 @@ describe("decideUpdateAction", () => {
   });
 
   it("does not reload again for a commit a reload already failed to pick up", () => {
-    // `dist` is uploaded by hand, so the repository can sit ahead of the
-    // deployment indefinitely. Reloading again would just come back on the
+    // A cache in front of index.html can keep serving the old bundle after
+    // the manifest has moved on. Reloading again would just come back on the
     // same build and repeat, forever.
     expect(
       decideUpdateAction({
