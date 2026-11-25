@@ -69,6 +69,17 @@ const getClosestCommonRatio = (ratio: number): [number, number] | undefined => {
   return match;
 };
 
+/**
+ * Danbooru's rating tags since its 2022 change: `g` general, `s` sensitive,
+ * `q` questionable, `e` explicit. `rating:s` used to mean "safe" and now means
+ * the suggestive tier above general, so the safe filter is `rating:g`.
+ *
+ * Allowing NSFW means not filtering at all. `-rating:g` would instead have
+ * excluded every safe image and turned "allow" into "only".
+ */
+export const buildDanbooruRatingTags = (allowNsfw: boolean): string[] =>
+  allowNsfw ? [] : ["rating:g"];
+
 export const buildDanbooruAspectTags = (
   aspect?: ImageAspectRequest,
 ): string[] => {

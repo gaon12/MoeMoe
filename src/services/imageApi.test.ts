@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildDanbooruAspectTags,
+  buildDanbooruRatingTags,
   buildWaifuImSearchUrl,
   buildWallhavenSearchUrl,
 } from "./imageAspect.ts";
@@ -62,6 +63,67 @@ describe("fetchRandomImage", () => {
     expect(buildDanbooruAspectTags({ preference: "portrait" })).toEqual([
       "ratio:<1",
     ]);
+  });
+
+  it("uses Danbooru's general rating for SFW, not the sensitive one", () => {
+    // `rating:s` is "sensitive" since Danbooru's 2022 rating change.
+    expect(buildDanbooruRatingTags(false)).toEqual(["rating:g"]);
+    // Allowing NSFW must not exclude safe images.
+    expect(buildDanbooruRatingTags(true)).toEqual([]);
+  });
+
+  it("requests only general-rated Danbooru posts in SFW mode", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify([
+            { file_url: "https://cdn.donmai.us/original/aa/bb/x.jpg" },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    await fetchRandomImage({ source: "danbooru", allowNSFW: false });
+
+    const requested = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    const tags = requested.searchParams.get("tags")?.split(" ") ?? [];
+    expect(tags).toContain("rating:g");
+    expect(tags).not.toContain("rating:s");
+  });
+
+  it("does not turn 'allow NSFW' into 'NSFW only' on nekos.moe", async () => {
+    // A fresh Response per call: a body can only be read once.
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ images: [{ id: "abc" }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    await fetchRandomImage({ source: "nekos_moe", allowNSFW: true });
+    const allowed = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(allowed.searchParams.has("nsfw")).toBe(false);
+
+    await fetchRandomImage({ source: "nekos_moe", allowNSFW: false });
+    const safe = new URL(String(fetchMock.mock.calls[1]?.[0]));
+    expect(safe.searchParams.get("nsfw")).toBe("false");
+  });
+
+  it("drops Wallhaven dimensions when the resolution is missing", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: [{ path: "https://w.wallhaven.cc/full/ab/wallhaven-ab.jpg" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const image = await fetchRandomImage({ source: "wallhaven" });
+    expect(image.dimensions).toBeUndefined();
   });
 
   it("builds a SFW anime Wallhaven query for the current screen", () => {

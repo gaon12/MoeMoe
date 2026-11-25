@@ -6,6 +6,7 @@ import type {
 import type { ImageApiConfig, ImageAspectRequest } from "./imageApiTypes.ts";
 import {
   buildDanbooruAspectTags,
+  buildDanbooruRatingTags,
   buildWaifuImSearchUrl,
   buildWallhavenSearchUrl,
 } from "./imageAspect.ts";
@@ -103,7 +104,7 @@ interface DanbooruPost {
   tag_string_copyright?: string;
   tag_string_character?: string;
   source?: string;
-  rating?: string; // 's', 'q', 'e'
+  rating?: string; // 'g' general, 's' sensitive, 'q' questionable, 'e' explicit
   image_width?: number;
   image_height?: number;
 }
@@ -169,7 +170,9 @@ async function fetchFromWaifuPics(
   allowNsfw = false,
   signal?: AbortSignal,
 ): Promise<AnimeImage> {
-  const sfwOrNsfw = allowNsfw ? "nsfw" : "sfw";
+  // waifu.pics has no mixed endpoint: `nsfw` returns *only* explicit images.
+  // "Allow" therefore means a coin flip between the two, not NSFW-only.
+  const sfwOrNsfw = allowNsfw && Math.random() < 0.5 ? "nsfw" : "sfw";
   const url = `https://api.waifu.pics/${sfwOrNsfw}/waifu`;
 
   const response = await fetch(url, {
@@ -331,7 +334,12 @@ async function fetchFromNekosMoe(
   allowNsfw = false,
   signal?: AbortSignal,
 ): Promise<AnimeImage> {
-  const url = `https://nekos.moe/api/v1/random/image?count=1&nsfw=${allowNsfw ? "true" : "false"}`;
+  // Omitting `nsfw` returns both kinds; `nsfw=true` would return only NSFW.
+  const params = new URLSearchParams({ count: "1" });
+  if (!allowNsfw) {
+    params.set("nsfw", "false");
+  }
+  const url = `https://nekos.moe/api/v1/random/image?${params.toString()}`;
   const response = await fetch(url, {
     method: "GET",
     headers: { Accept: "application/json" },
@@ -368,15 +376,18 @@ async function fetchFromNekosMoe(
 
 /**
  * Fetches a random post from Danbooru (donmai.us)
- * API: https://danbooru.donmai.us/posts.json?random=true&limit=1&tags=rating:safe
+ * API: https://danbooru.donmai.us/posts.json?limit=1&tags=rating:g+random:1
  */
 async function fetchFromDanbooru(
   allowNsfw = false,
   aspect?: ImageAspectRequest,
   signal?: AbortSignal,
 ): Promise<AnimeImage> {
-  const rating = allowNsfw ? "-rating:s" : "rating:s";
-  const tags = [rating, ...buildDanbooruAspectTags(aspect), "random:1"];
+  const tags = [
+    ...buildDanbooruRatingTags(allowNsfw),
+    ...buildDanbooruAspectTags(aspect),
+    "random:1",
+  ];
   const apiUrl = `https://danbooru.donmai.us/posts.json?limit=1&tags=${encodeURIComponent(tags.join(" "))}`;
   const response = await fetch(apiUrl, {
     headers: { Accept: "application/json" },
@@ -578,13 +589,18 @@ async function fetchFromWallhaven(
   ).split("x");
   const width = wallpaper.dimension_x ?? Number(resolutionWidth);
   const height = wallpaper.dimension_y ?? Number(resolutionHeight);
+  // `Number("")` is 0, which is finite: a missing resolution would otherwise
+  // become a 0x0 image and poison every aspect-ratio decision downstream.
   return {
     url: wallpaper.path,
     proxiedUrl: getProxiedImageUrl(wallpaper.path),
     artistName: wallpaper.uploader?.username,
     sourceUrl: wallpaper.url,
     dimensions:
-      Number.isFinite(width) && Number.isFinite(height)
+      Number.isFinite(width) &&
+      Number.isFinite(height) &&
+      width > 0 &&
+      height > 0
         ? { width, height }
         : undefined,
   };
