@@ -62,6 +62,14 @@ jobs:
           VITE_APP_COMMIT: ${{ github.sha }}
         run: npm run build
 
+      # Exercises the exact build about to be uploaded in a real browser:
+      # CSP, shortcuts, history and settings persistence.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
+
       - name: Verify the deployment secrets are present
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}

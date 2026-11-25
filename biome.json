@@ -6,6 +6,8 @@
       "!!dist",
       "!!node_modules",
       "!!coverage",
+      "!!test-results",
+      "!!playwright-report",
       "!!public/demo"
     ]
   },
@@ -31,7 +33,7 @@
     "domains": {
       "drizzle": "none",
       "next": "none",
-      "playwright": "none",
+      "playwright": "all",
       "project": "all",
       "qwik": "none",
       "react": "all",
@@ -200,6 +202,21 @@
           },
           "suspicious": {
             "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["playwright.config.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "off",
+            "noProcessGlobal": "off"
+          },
+          "style": {
+            "noDefaultExport": "off",
+            "noProcessEnv": "off"
           }
         }
       }
