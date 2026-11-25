@@ -12,6 +12,7 @@ import {
   getCurrentWallpaperWeather,
   subscribeCurrentWeather,
 } from "../../services/currentWeather.ts";
+import { getLocalFolderGeneration } from "../../services/localFolderSource.ts";
 import { toError } from "../../utils/typeGuards.ts";
 import { getViewportDimensions } from "./aspectMatching.ts";
 import {
@@ -48,6 +49,8 @@ interface Prefetch {
   /** The settings it was made for; a mismatch makes it useless. */
   key: string;
   context: WallpaperContext;
+  /** Local folder it may have read from; a different folder voids it. */
+  localFolder: number;
   controller: AbortController;
   promise: Promise<LoadedWallpaper | null>;
 }
@@ -72,8 +75,9 @@ function isAbortError(error: unknown): boolean {
  * After each wallpaper appears, the next one is fetched and decoded in the
  * background. A refresh then only waits for the blur transition, not for a
  * provider and a multi-megabyte download. A prefetch is discarded when the
- * settings it was made for change, when it was since blocked, or when the
- * time of day or the weather has turned.
+ * settings it was made for change, when it was since blocked, when the
+ * local folder was changed, or when the time of day or the weather has
+ * turned.
  */
 export function useWallpaperLoader({
   sources,
@@ -176,6 +180,7 @@ export function useWallpaperLoader({
       prefetchRef.current = {
         key: loadKey,
         context: currentContext(),
+        localFolder: getLocalFolderGeneration(),
         controller,
         promise: loadWallpaper(
           buildRequest(controller.signal, currentImageRef.current?.url),
@@ -195,6 +200,7 @@ export function useWallpaperLoader({
       }
       if (
         prefetch.key !== loadKey ||
+        prefetch.localFolder !== getLocalFolderGeneration() ||
         !sameContext(prefetch.context, currentContext())
       ) {
         prefetch.controller.abort();

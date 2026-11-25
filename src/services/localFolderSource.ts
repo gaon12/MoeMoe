@@ -157,6 +157,11 @@ interface LocalFolderStatus {
 }
 
 let status: LocalFolderStatus = { permission: "none" };
+/**
+ * Bumped whenever the chosen folder changes or is forgotten, so an image
+ * fetched in advance from the old folder can be recognised and dropped.
+ */
+let generation = 0;
 const listeners = new Set<() => void>();
 let listing: { at: number; files: FileSystemFileHandle[] } | null = null;
 /** Live blob URLs by file path, oldest first. */
@@ -171,6 +176,10 @@ function setStatus(next: LocalFolderStatus) {
 
 function getLocalFolderStatus(): LocalFolderStatus {
   return status;
+}
+
+function getLocalFolderGeneration(): number {
+  return generation;
 }
 
 function subscribeLocalFolder(listener: () => void): () => void {
@@ -230,6 +239,7 @@ async function chooseLocalFolder(): Promise<boolean> {
   }
   await storeHandle(handle);
   listing = null;
+  generation += 1;
   const files = await listImages(handle);
   setStatus({
     name: handle.name,
@@ -257,10 +267,14 @@ async function regrantLocalFolder(): Promise<boolean> {
   return permission === "granted";
 }
 
+/**
+ * Forgets the folder. Blob URLs already handed out stay valid -- one may be
+ * on screen or in the history -- and age out through the usual limit.
+ */
 async function forgetLocalFolder() {
   await storeHandle(null);
   listing = null;
-  revokeAllObjectUrls();
+  generation += 1;
   setStatus({ permission: "none" });
 }
 
@@ -298,13 +312,6 @@ async function listImages(
   }
   listing = { at: now, files };
   return files;
-}
-
-function revokeAllObjectUrls() {
-  for (const url of objectUrls.values()) {
-    URL.revokeObjectURL(url);
-  }
-  objectUrls.clear();
 }
 
 /** A blob URL for `file`, reusing a live one and retiring the oldest. */
@@ -398,6 +405,7 @@ export {
   chooseLocalFolder,
   fetchFromLocalFolder,
   forgetLocalFolder,
+  getLocalFolderGeneration,
   getLocalFolderStatus,
   isChromiumBrowser,
   isLocalFolderSupported,

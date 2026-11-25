@@ -290,10 +290,13 @@ export const ImageBackground = ({
 
             {outgoingImage ? (
               <img
-                key={`out-${outgoingImage.url}`}
+                // Same key and classes it had while current, so React keeps
+                // the very element: a Ken Burns zoom carries on under the
+                // incoming image instead of snapping back to its start.
+                key={outgoingImage.url}
                 src={outgoingImage.url}
                 alt=""
-                className="background-image background-image-outgoing"
+                className={`background-image transition-${transition} background-image-outgoing`}
                 style={{ objectFit: imageFitMode, objectPosition }}
                 aria-hidden="true"
               />

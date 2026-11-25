@@ -145,7 +145,25 @@ describe("loadWallpaper", () => {
     expect(loaded.image.url).toBe("https://a/3.jpg");
   });
 
-  it("reports every attempt when nothing loads", async () => {
+  it("shows a bundled wallpaper when every provider fails", async () => {
+    const { calls, dependencies } = scriptedProviders({
+      local_folder: [],
+      fallback: ["https://app/wallpapers/night.webp"],
+    });
+    const loaded = await loadWallpaper(
+      request({ sources: ["local_folder"], dayPeriod: "night" }),
+      dependencies,
+    );
+    expect(loaded.image.url).toBe("https://app/wallpapers/night.webp");
+    // Still matched to the time of day, and the real failure is kept.
+    expect(calls.at(-1)).toMatchObject({
+      source: "fallback",
+      dayPeriod: "night",
+    });
+    expect(getProviderHealth("local_folder").state).toBe("failing");
+  });
+
+  it("reports every attempt when not even the fallback loads", async () => {
     const { dependencies } = scriptedProviders({ pic_re: [] });
     const failure = loadWallpaper(request(), dependencies);
     await expect(failure).rejects.toBeInstanceOf(AggregateError);

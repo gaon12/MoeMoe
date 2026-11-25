@@ -108,6 +108,41 @@ async function withAttemptTimeout<T>(
 }
 
 /**
+ * One of the bundled wallpapers, served from this origin, for when every
+ * provider failed. Not reported to provider health: it is not a provider the
+ * user chose. Returns the error instead of throwing so the caller can list it
+ * with the others.
+ */
+async function loadBundledFallback(
+  request: WallpaperRequest,
+  dependencies: WallpaperLoaderDependencies,
+): Promise<LoadedWallpaper | Error> {
+  const { signal } = request;
+  try {
+    const candidate = await dependencies.fetchImage({
+      source: "fallback",
+      allowNSFW: false,
+      dayPeriod: request.dayPeriod,
+      weather: request.weather,
+      signal,
+    });
+    const preloaded = await dependencies.preload(candidate, {
+      signal,
+      timeoutMs: WALLPAPER_PRELOAD_BUDGET_MS,
+    });
+    return {
+      image: { ...candidate, url: preloaded.loadedUrl },
+      element: preloaded.element,
+    };
+  } catch (error) {
+    if (signal.aborted) {
+      throw abortError();
+    }
+    return toError(error);
+  }
+}
+
+/**
  * Fetches, preloads and vets wallpapers until one is acceptable or the
  * attempts or the time budget run out.
  *
@@ -120,9 +155,13 @@ async function withAttemptTimeout<T>(
  *   shape, the one already on screen -- is not held against its provider.
  * - When attempts run out after at least one image loaded, the last loaded
  *   image is used rather than showing an error over a working picture.
+ * - When nothing loaded at all -- every provider down, or only sources that
+ *   still need setup, such as a disconnected local folder -- one of the
+ *   bundled wallpapers is shown. The failures stay visible as provider status
+ *   in the settings screen.
  *
  * Rejects with an AbortError when `signal` aborts, and with an AggregateError
- * listing every attempt when nothing could be loaded.
+ * listing every attempt when not even the bundled wallpaper could be loaded.
  */
 async function loadWallpaper(
   request: WallpaperRequest,
@@ -243,14 +282,19 @@ async function loadWallpaper(
   if (lastLoaded) {
     return lastLoaded;
   }
+  const fallback = await loadBundledFallback(request, dependencies);
+  if (!(fallback instanceof Error)) {
+    return fallback;
+  }
   throw new AggregateError(
-    attemptErrors,
+    [...attemptErrors, fallback],
     [
       `No image could be loaded after ${maxAttempts} attempts.`,
       ...attemptErrors.map(
         (attemptError, index) =>
           `Attempt ${index + 1}: ${attemptError.message}`,
       ),
+      `Bundled fallback: ${fallback.message}`,
     ].join("\n"),
   );
 }
