@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type BuiltinWallpaper,
   candidatePool,
+  DAY_PERIODS,
   getBuiltinWallpaperPeriods,
   getDayPeriod,
   listBuiltinWallpapers,
   pickBuiltinWallpaper,
   shouldSwapBuiltin,
+  WALLPAPER_WEATHERS,
 } from "./builtinWallpapers.ts";
 import { fetchRandomImage } from "./imageProviders.ts";
 
@@ -82,11 +84,13 @@ describe("time-of-day and weather matching", () => {
       period: "evening",
       weather: "clear",
     });
-    expect(evening.url).toContain("seaside-station");
-    expect(getBuiltinWallpaperPeriods(evening.url)).toContain("evening");
+    expect(getBuiltinWallpaperPeriods(evening.url)).toEqual(["evening"]);
     expect(
-      pickBuiltinWallpaper({ period: "night", weather: "clear" }).url,
-    ).toContain("starlit-hillside");
+      pickBuiltinWallpaper({ period: "night", weather: "rain" }).url,
+    ).toContain("/wallpapers/night-rain.webp");
+    expect(
+      pickBuiltinWallpaper({ period: "dawn", weather: "snow" }).url,
+    ).toContain("/wallpapers/dawn-snow.webp");
   });
 
   it("matches the period alone when the weather is unknown", () => {
@@ -144,13 +148,13 @@ describe("time-of-day and weather matching", () => {
         weather: "clear",
       }),
     ).toBe(true);
-    // No rainy evening painting yet: the evening one is still the best fit.
+    // A rainy evening has its own painting now.
     expect(
       shouldSwapBuiltin(eveningClear.url, {
         period: "evening",
         weather: "rain",
       }),
-    ).toBe(false);
+    ).toBe(true);
     // Weather-only matching keeps any clear-sky painting.
     expect(shouldSwapBuiltin(eveningClear.url, { weather: "clear" })).toBe(
       false,
@@ -160,5 +164,23 @@ describe("time-of-day and weather matching", () => {
     expect(
       shouldSwapBuiltin("https://pic.re/image.jpg", { period: "night" }),
     ).toBe(false);
+  });
+});
+
+describe("bundled catalog", () => {
+  it("has a painting for every time of day and weather", () => {
+    for (const period of DAY_PERIODS) {
+      for (const weather of WALLPAPER_WEATHERS) {
+        const pool = candidatePool({ period, weather });
+        expect(
+          pool.every(
+            (wallpaper) =>
+              wallpaper.periods.includes(period) &&
+              wallpaper.weathers.includes(weather),
+          ),
+          `${period}-${weather}`,
+        ).toBe(true);
+      }
+    }
   });
 });
