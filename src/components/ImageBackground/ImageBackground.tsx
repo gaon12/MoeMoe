@@ -16,6 +16,7 @@ import type {
 import type { WallpaperFeedback } from "../../utils/wallpaperPreferences.ts";
 import { getSafeHttpsUrl } from "../../utils/safeUrl.ts";
 import { getCorsProxyUrl } from "../../services/imageApiUtils.ts";
+import { getDayPeriod } from "../../services/builtinWallpapers.ts";
 import { ImageErrorDialog, ImageMetadataDialog } from "./ImageDialogs.tsx";
 import { ImageAttribution } from "./ImageAttribution.tsx";
 import {
@@ -165,6 +166,9 @@ export const ImageBackground = ({
   const errorCopy = useCopyToClipboard();
   const metadataCopy = useCopyToClipboard();
   const [isMetadataOpen, setIsMetadataOpen] = useState(false);
+  // Read once: the demo only covers the first load, so it never needs to
+  // follow the clock.
+  const [demoPeriod] = useState(() => getDayPeriod(new Date()));
 
   useImperativeHandle(
     ref,
@@ -254,12 +258,12 @@ export const ImageBackground = ({
       <div className="image-background">
         <div className="background-overlay" />
 
-        {/* Demo art from public/demo while the first wallpaper loads. */}
+        {/* Demo art for this time of day while the first wallpaper loads. */}
         {currentImage ? null : (
           <picture>
-            <source srcSet="/demo/demo.avif" type="image/avif" />
+            <source srcSet={`/demo/${demoPeriod}.avif`} type="image/avif" />
             <img
-              src="/demo/demo.webp"
+              src={`/demo/${demoPeriod}.webp`}
               alt="Demo background"
               className="background-image"
               style={{ objectFit: imageFitMode, objectPosition }}

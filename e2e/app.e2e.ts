@@ -39,8 +39,7 @@ async function openApp(
         language: "en",
         imageSources: ["moemoe"],
         autoUpdate: false,
-        // With only a few bundled paintings, matching would pin the same one
-        // at some hours and make "the next wallpaper differs" untestable.
+        // Off so every bundled painting is a candidate, whatever the hour.
         matchTimeOfDay: false,
         matchWeather: false,
         ...settings,
@@ -446,3 +445,36 @@ for (const viewport of LAYOUT_VIEWPORTS) {
     expect(overlaps(boxes.credit, boxes.widgets)).toBe(false);
   });
 }
+
+test("shows the demo painting for the time of day until the first wallpaper arrives", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T22:00:00"));
+  // Wallpaper requests wait here until the demo has been checked.
+  const gate: { open?: () => void } = {};
+  const wallpaperHeld = new Promise<void>((resolve) => {
+    gate.open = resolve;
+  });
+  await openApp(
+    page,
+    {},
+    {
+      beforeLoad: () =>
+        page.route("**/wallpapers/**", async (route) => {
+          await wallpaperHeld;
+          await route.continue();
+        }),
+    },
+  );
+
+  const demo = page.getByRole("img", { name: "Demo background" });
+  await expect(demo).toHaveAttribute("src", "/demo/night.webp");
+  await expect(demo).toHaveJSProperty("complete", true);
+  expect(
+    await demo.evaluate((image: HTMLImageElement) => image.naturalWidth),
+  ).toBe(3840);
+
+  gate.open?.();
+  await expect(demo).toHaveCount(0);
+  await wallpaperSrc(page);
+});
