@@ -129,6 +129,28 @@ describe("fetchRandomImage", () => {
     expect(image.dimensions).toBeUndefined();
   });
 
+  it("asks NekosAPI through the proxy only, as it sends no CORS headers", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify([
+          {
+            url: "https://cdn.nekosapi.com/nekos-api/images/original/a.webp",
+          },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    await fetchRandomImage({ source: "nekosapi" });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const requested = String(fetchMock.mock.calls[0]?.[0]);
+    expect(requested.startsWith("https://api.nekosapi.com")).toBe(false);
+    expect(requested).toContain(
+      encodeURIComponent("https://api.nekosapi.com/v4/images/random"),
+    );
+  });
+
   it("builds a SFW anime Wallhaven query for the current screen", () => {
     const url = new URL(
       buildWallhavenSearchUrl({

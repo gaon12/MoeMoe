@@ -610,8 +610,14 @@ if ($classification['kind'] === 'json') {
         rewind($body);
         $json = stream_get_contents($body);
         $decoded = is_string($json) ? json_decode($json, true) : null;
+        // A bare list (Moebooru, NekosAPI) or a list under `items` (NekosAPI)
+        // or `data` (Wallhaven).
         $hasExpectedShape = is_array($decoded)
-            && (isListArray($decoded) || (isset($decoded['items']) && is_array($decoded['items'])));
+            && (
+                isListArray($decoded)
+                || (isset($decoded['items']) && is_array($decoded['items']))
+                || (isset($decoded['data']) && is_array($decoded['data']))
+            );
         if (!$hasExpectedShape || json_last_error() !== JSON_ERROR_NONE) {
             fclose($body);
             sendError(502, 'invalid_upstream_response', true);

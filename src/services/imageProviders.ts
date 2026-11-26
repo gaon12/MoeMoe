@@ -335,49 +335,19 @@ async function fetchFromNekosApi(
   }
   const baseUrl = `https://api.nekosapi.com/v4/images/random?${params.toString()}`;
 
-  const requestInit: RequestInit = {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-    signal,
-  };
-
-  let requestUrl = baseUrl;
-  let response: Response;
-
-  try {
-    // 먼저 원본 URL로 직접 요청을 시도한다.
-    response = await fetch(requestUrl, requestInit);
-  } catch (directError) {
-    // CORS 우회 프록시가 설정되어 있다면, 프록시를 통해 다시 시도한다.
-    const corsProxy = getCorsProxyUrl();
-    if (!corsProxy) {
-      throw directError instanceof Error
-        ? directError
-        : new Error(`Nekos API request failed: ${String(directError)}`);
-    }
-
-    const proxiedUrl = `${corsProxy}${encodeURIComponent(baseUrl)}`;
-    requestUrl = proxiedUrl;
-
-    try {
-      response = await fetch(proxiedUrl, requestInit);
-    } catch (proxyError) {
-      const lines: string[] = [
-        "Nekos API request failed via direct and CORS proxy",
-        `directUrl: ${baseUrl}`,
-        `proxiedUrl: ${proxiedUrl}`,
-      ];
-      if (directError instanceof Error && directError.message) {
-        lines.push("directError:", directError.message);
-      }
-      if (proxyError instanceof Error && proxyError.message) {
-        lines.push("proxyError:", proxyError.message);
-      }
-      throw new Error(lines.join("\n"), { cause: proxyError });
-    }
+  // The API sends no CORS headers, so a direct request only ever fails
+  // and logs an error first.
+  const proxy = getCorsProxyUrl();
+  if (!proxy) {
+    throw new ProviderSetupError(
+      "NekosAPI does not allow cross-origin requests; configure VITE_FIX_CORS_API_URL to use it",
+    );
   }
+  const requestUrl = `${proxy}${encodeURIComponent(baseUrl)}`;
+  const response = await fetch(requestUrl, {
+    headers: { Accept: "application/json" },
+    signal,
+  });
 
   if (!response.ok) {
     throw await buildResponseError("Nekos", requestUrl, response);
