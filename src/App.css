@@ -231,3 +231,22 @@
     min-height: -webkit-fill-available;
   }
 }
+
+/* Big monitors: the clock scales with the screen, so the widgets, toolbar
+   and image credit grow too instead of looking like a phone UI. `zoom`
+   keeps their layout and hit areas in step, unlike `transform: scale`. */
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .control-dock,
+  .widget-dock,
+  .image-attribution {
+    zoom: 1.25;
+  }
+}
+
+@media (min-width: 3200px) and (min-height: 1800px) {
+  .control-dock,
+  .widget-dock,
+  .image-attribution {
+    zoom: 1.5;
+  }
+}
