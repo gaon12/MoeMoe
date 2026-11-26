@@ -367,3 +367,82 @@ test("a Ken Burns zoom carries on under the incoming wallpaper", async ({
   // Not reset to the start of the zoom.
   expect(await scaleOf(outgoing)).toBeGreaterThanOrEqual(zoomBefore);
 });
+
+const LAYOUT_VIEWPORTS = [
+  { name: "small phone", width: 320, height: 568 },
+  { name: "phone", width: 390, height: 844 },
+  { name: "phone held sideways", width: 844, height: 390 },
+  { name: "small laptop", width: 1024, height: 768 },
+] as const;
+
+for (const viewport of LAYOUT_VIEWPORTS) {
+  test(`toolbar, image credit and widgets stay apart on a ${viewport.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.clock.install();
+    await openApp(page, {
+      widgets: ["clock", "animeQuote", "customText", "location"].map(
+        (type, index) => ({
+          id: `w${index}`,
+          type,
+          enabled: true,
+          position: { x: 0, y: 0 },
+          positionUnit: "percent",
+        }),
+      ),
+    });
+    await wallpaperSrc(page);
+    // A step into the history adds the Back button: the widest toolbar.
+    await page.clock.fastForward(REFRESH_COOLDOWN_MS + 500);
+    await page.keyboard.press("r");
+    await expect(
+      page.getByRole("button", { name: "Previous wallpaper" }),
+    ).toBeVisible();
+
+    const boxes = await page.evaluate(() => {
+      const rect = (selector: string) =>
+        [...document.querySelectorAll(selector)]
+          .filter(
+            (element) =>
+              getComputedStyle(element).visibility !== "hidden" &&
+              element.getBoundingClientRect().height > 0,
+          )
+          .map((element) => element.getBoundingClientRect().toJSON());
+      return {
+        toolbar: rect(".control-dock"),
+        credit: rect(".image-attribution"),
+        widgets: rect(
+          ".widget-card-wrapper.active, .widget-cards:not(.widget-cards-stack) .widget-card-positioner, .widget-pagination",
+        ),
+      };
+    });
+
+    const [toolbar] = boxes.toolbar;
+    expect(toolbar).toBeDefined();
+    expect(toolbar?.left).toBeGreaterThanOrEqual(0);
+    expect(toolbar?.right).toBeLessThanOrEqual(viewport.width);
+
+    const overlaps = (a: DOMRectInit[], b: DOMRectInit[]) =>
+      a.some((first) =>
+        b.some(
+          (second) =>
+            Math.min(
+              (first.x ?? 0) + (first.width ?? 0),
+              (second.x ?? 0) + (second.width ?? 0),
+            ) -
+              Math.max(first.x ?? 0, second.x ?? 0) >
+              2 &&
+            Math.min(
+              (first.y ?? 0) + (first.height ?? 0),
+              (second.y ?? 0) + (second.height ?? 0),
+            ) -
+              Math.max(first.y ?? 0, second.y ?? 0) >
+              2,
+        ),
+      );
+    expect(overlaps(boxes.toolbar, boxes.credit)).toBe(false);
+    expect(overlaps(boxes.toolbar, boxes.widgets)).toBe(false);
+    expect(overlaps(boxes.credit, boxes.widgets)).toBe(false);
+  });
+}

@@ -108,6 +108,124 @@
   }
 }
 
+/* Phones and narrow tablets: the toolbar sits centred at the bottom, the
+   image credit just above it, and the widgets above both. This is the room
+   the toolbar takes, so the others can stack on it instead of under it. */
+@media (max-width: 768px) {
+  :root {
+    --bottom-bar-space: calc(max(0.75rem, env(safe-area-inset-bottom)) + 64px);
+  }
+}
+
+/* Eight 44px buttons do not fit a 390px phone. Pixel sizes, not rem: the
+   font-size setting must not push the toolbar off screen. */
+@media (max-width: 440px) {
+  .control-dock {
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .control-dock
+    :is(
+      .settings-fab,
+      .fullscreen-button,
+      .download-button,
+      .history-nav-button,
+      .refresh-button,
+      .spotlight-action
+    ) {
+    width: 36px;
+    height: 36px;
+    min-width: 0;
+  }
+
+  .control-dock :is(.download-button-container, .refresh-button-container) {
+    height: 36px;
+  }
+}
+
+@media (max-width: 360px) {
+  .control-dock {
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .control-dock
+    :is(
+      .settings-fab,
+      .fullscreen-button,
+      .download-button,
+      .history-nav-button,
+      .refresh-button,
+      .spotlight-action
+    ) {
+    width: 32px;
+    height: 32px;
+  }
+
+  .control-dock :is(.download-button-container, .refresh-button-container) {
+    height: 32px;
+  }
+
+  .control-dock svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Phones held sideways: too short to stack the clock, widgets and a vertical
+   toolbar. The clock moves to the top left, the widgets to the right, and the
+   toolbar lies flat in the bottom right corner. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .content {
+    align-items: flex-start;
+    padding: max(0.75rem, env(safe-area-inset-top)) 1.5rem 1rem;
+  }
+
+  .control-dock {
+    right: max(0.75rem, env(safe-area-inset-right));
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    flex-direction: row;
+    gap: 4px;
+    padding: 5px;
+    transform: none;
+  }
+
+  .control-dock:hover,
+  .control-dock:focus-within {
+    transform: translateY(-2px);
+  }
+
+  .control-dock
+    :is(
+      .settings-fab,
+      .fullscreen-button,
+      .download-button,
+      .history-nav-button,
+      .refresh-button,
+      .spotlight-action
+    ) {
+    width: 36px;
+    height: 36px;
+    min-width: 0;
+  }
+
+  .control-dock :is(.download-button-container, .refresh-button-container) {
+    height: 36px;
+  }
+
+  @keyframes controlDockIn {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
 @supports (-webkit-touch-callout: none) {
   .app {
     min-height: -webkit-fill-available;

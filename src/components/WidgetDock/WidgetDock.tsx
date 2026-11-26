@@ -23,7 +23,8 @@ interface WidgetDockProps {
 }
 
 const MAX_WIDGETS = 4;
-const MOBILE_QUERY = "(max-width: 640px)";
+/** Narrow phones, and phones held sideways: one card at a time. */
+const MOBILE_QUERY = "(max-width: 640px), (max-height: 500px)";
 
 function getStackPositionClass(index: number, activeIndex: number): string {
   if (index === activeIndex) {

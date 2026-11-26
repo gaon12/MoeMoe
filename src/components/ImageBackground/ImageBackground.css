@@ -265,6 +265,15 @@
   }
 }
 
+@media (max-height: 500px) and (orientation: landscape) {
+  .image-attribution {
+    /* Bottom left; the flat toolbar takes the bottom right corner. */
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    left: max(0.75rem, env(safe-area-inset-left));
+    max-width: calc(100% - 24rem);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .image-attribution {
     transition: none;

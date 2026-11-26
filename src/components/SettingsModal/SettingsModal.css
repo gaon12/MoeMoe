@@ -769,16 +769,58 @@
     font-size: 1.25rem;
   }
 
-  .settings-footer {
-    flex-direction: column;
-  }
-
+  /* Side by side: stacked, the two buttons took a quarter of a phone. */
   .settings-button {
-    width: 100%;
+    flex: 1;
   }
 
   .settings-visibility-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  /* All five tabs fit a 320px phone instead of scrolling out of sight. */
+  .settings-tabs {
+    gap: 0;
+  }
+
+  .settings-tab {
+    flex: 1 1 auto;
+    padding: 0.7rem 0.35rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* Phones held sideways: header, tabs and footer would leave almost nothing
+   for the settings themselves. */
+@media (max-height: 500px) {
+  .settings-modal {
+    max-height: 96dvh;
+  }
+
+  .settings-header {
+    padding: 0.5rem 1.25rem;
+  }
+
+  .settings-title {
+    font-size: 1.1rem;
+  }
+
+  .settings-tabs {
+    margin-bottom: 0.5rem;
+  }
+
+  .settings-tab {
+    padding: 0.45rem 0.75rem;
+  }
+
+  .settings-footer {
+    padding: 0.5rem 1.25rem;
+  }
+
+  .settings-button {
+    padding: 0.45rem 1.25rem;
   }
 }
 
