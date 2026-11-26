@@ -64,7 +64,7 @@ macOS/Linux에서는 `cp .env.sample .env`를 사용하세요. `.env`와 `.env.*
 
 ## 배포
 
-`main`에 push하면 `.github/workflows/deploy.yml`이 검사 → 빌드 → rsync 전송까지 자동으로 처리합니다. 빌드 시 `VITE_APP_COMMIT`에 배포 중인 커밋 SHA를 직접 넣으므로, 실행 중인 앱이 자기 자신을 정확한 커밋과 비교합니다.
+`main`에 push하면 `.github/workflows/deploy.yml`이 검사 → 빌드 → rsync 전송까지 자동으로 처리합니다. 빌드 시 `VITE_APP_COMMIT`에 배포 중인 커밋 SHA를 직접 넣으므로, 실행 중인 앱이 자기 자신을 정확한 커밋과 비교합니다. `VITE_FIX_CORS_API_URL`은 같은 서버에 함께 올라가는 프록시 `https://moemoe.uiharu.dev/api/fixcors.php?url=`로 지정합니다. 다른 주소를 쓰려면 저장소 변수(Settings → Variables)에 같은 이름으로 넣으세요. 값은 대상 주소가 바로 뒤에 붙는 형태(`…?url=`)여야 합니다.
 
 필요한 저장소 시크릿(Settings → Secrets and variables → Actions):
 

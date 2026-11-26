@@ -60,6 +60,10 @@ jobs:
           # commit the running app compares itself against is exactly the one
           # being deployed. This is what keeps the in-app update check honest.
           VITE_APP_COMMIT: ${{ github.sha }}
+          # The CORS proxy shipped in public/api. Without it Wallhaven,
+          # nekosapi, Konachan and yande.re are skipped as "needs setup".
+          # A repository variable of the same name overrides it.
+          VITE_FIX_CORS_API_URL: ${{ vars.VITE_FIX_CORS_API_URL || 'https://moemoe.uiharu.dev/api/fixcors.php?url=' }}
         run: npm run build
 
       # Exercises the exact build about to be uploaded in a real browser:
