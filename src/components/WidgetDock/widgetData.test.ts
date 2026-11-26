@@ -184,6 +184,25 @@ describe("reverse-geocode request cache", () => {
     expect(first).toEqual(second);
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+
+  it("sends a coarse position and its origin, as Nominatim's policy asks", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify(VALID_REVERSE_RESPONSE), {
+        headers: { "Content-Type": "application/json" },
+        status: 200,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await reverseGeocode({ latitude: 33.499_712, longitude: 126.531_188 });
+
+    const [input, init] = fetchMock.mock.calls[0] ?? [];
+    const url = new URL(String(input));
+    expect(url.searchParams.get("lat")).toBe("33.5");
+    expect(url.searchParams.get("lon")).toBe("126.53");
+    expect(url.searchParams.has("email")).toBe(false);
+    expect(init?.referrerPolicy).toBe("strict-origin");
+  });
 });
 
 describe("formatLocationLocalTime", () => {

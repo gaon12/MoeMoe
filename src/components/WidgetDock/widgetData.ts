@@ -203,13 +203,18 @@ function useLocationData(shouldFetch: boolean): LocationState {
 const WEATHER_COORDINATE_DECIMALS = 2;
 
 /** Rounds a position to weather precision before it leaves the browser. */
-function formatCoarseCoordinates(coords: {
-  latitude: number;
-  longitude: number;
-}): string {
+function coarsenCoordinates(coords: Coordinates): Coordinates {
   const round = (value: number) =>
     Number(value.toFixed(WEATHER_COORDINATE_DECIMALS));
-  return `${round(coords.latitude)},${round(coords.longitude)}`;
+  return {
+    latitude: round(coords.latitude),
+    longitude: round(coords.longitude),
+  };
+}
+
+function formatCoarseCoordinates(coords: Coordinates): string {
+  const { latitude, longitude } = coarsenCoordinates(coords);
+  return `${latitude},${longitude}`;
 }
 
 /**
@@ -340,7 +345,7 @@ function reverseGeocode(coords: Coordinates) {
     return Promise.resolve(null);
   }
 
-  const cacheKey = `${validCoordinates.latitude.toFixed(4)},${validCoordinates.longitude.toFixed(4)}`;
+  const cacheKey = formatCoarseCoordinates(validCoordinates);
   const cachedRequest = reverseGeocodeRequests.get(cacheKey);
   if (cachedRequest) {
     return cachedRequest;
@@ -359,19 +364,25 @@ function reverseGeocode(coords: Coordinates) {
 async function requestReverseGeocode(
   coords: Coordinates,
 ): Promise<ReverseGeocodeResult> {
+  // City level (zoom 10) needs no more than weather precision, so the exact
+  // position never leaves the browser.
+  const { latitude, longitude } = coarsenCoordinates(coords);
   const params = new URLSearchParams({
     format: "jsonv2",
-    lat: coords.latitude.toString(),
-    lon: coords.longitude.toString(),
+    lat: latitude.toString(),
+    lon: longitude.toString(),
     zoom: "10",
     addressdetails: "1",
-    email: "support@moemoe.app",
   });
 
   const response = await fetchWithTimeout(
     `https://nominatim.openstreetmap.org/reverse?${params.toString()}`,
     {
       headers: { Accept: "application/json" },
+      // Nominatim's usage policy asks web apps to identify themselves with a
+      // Referer; a browser cannot set User-Agent. The page sends no referrer
+      // anywhere else, so allow the bare origin (no path) for this one call.
+      referrerPolicy: "strict-origin",
     },
   );
 

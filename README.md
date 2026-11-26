@@ -106,10 +106,10 @@ ssh-keyscan -p 22 호스트                          # DEPLOY_KNOWN_HOSTS 값
 ## 보안
 
 - **CSP**: 프로덕션 빌드의 `index.html`에 Content Security Policy가 들어갑니다. 스크립트는 같은 출처에서만 실행되고, 이미지와 네트워크 요청은 HTTPS(및 `blob:`/`data:`)로 제한됩니다. 개발 서버는 HMR 인라인 스크립트 때문에 CSP를 넣지 않습니다.
-- **서버 헤더 권장**: `frame-ancestors`처럼 meta 태그로는 설정할 수 없는 항목이 있으므로, 웹 서버에서 `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`를 보내는 것을 권장합니다.
+- **서버 헤더 권장**: `frame-ancestors`처럼 meta 태그로는 설정할 수 없는 항목이 있으므로, 웹 서버에서 `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`를 보내는 것을 권장합니다(요청별로 지정한 Nominatim 요청은 이 헤더와 관계없이 출처를 보냅니다).
 - **CORS 프록시(`public/api/fixcors.php`)**: 허용된 호스트·경로만 HTTPS로 중계하고, DNS를 미리 해석해 공인 IPv4(PHP 8.2+에서는 CGNAT 등 비전역 대역도 차단)에 고정합니다. 리다이렉트를 따라가지 않고, MIME과 파일 시그니처를 함께 검사합니다. `Origin` 없는 요청도 받기 때문에 클라이언트 IP(`REMOTE_ADDR`)마다 **분당 60회**로 제한하며, 넘으면 `429`와 `Retry-After`를 돌려줍니다. 카운터는 시스템 임시 디렉터리에 IP 해시로만 저장합니다. 리버스 프록시 뒤에 둔다면 `REMOTE_ADDR`가 실제 클라이언트 주소가 되도록 서버를 설정하세요.
 - **NSFW 필터**: 기본값은 SFW입니다. Danbooru는 2022년 등급 개편 이후 `rating:s`가 "sensitive"(선정적)를 뜻하므로, SFW 모드는 `rating:g`(general)만 요청합니다. 반대로 Moebooru(Konachan·yande.re)의 `rating:s`는 safe이므로 그대로 씁니다. konachan.net은 SFW 미러라서 NSFW 허용 여부와 관계없이 safe만 요청합니다. "NSFW 허용"은 NSFW만 받는다는 뜻이 아니라 등급을 거르지 않는다는 뜻입니다.
-- **위치 정보**: 날씨 요청에는 좌표를 소수점 둘째 자리(약 1km)까지만 반올림해서 보냅니다.
+- **위치 정보**: 날씨 요청과 위치 위젯의 지명 조회(OpenStreetMap Nominatim)에는 좌표를 소수점 둘째 자리(약 1km)까지만 반올림해서 보냅니다. 페이지는 어디에도 Referer를 보내지 않지만, Nominatim 이용 정책이 웹 앱에 출처 식별을 요구하므로 그 요청 하나에만 경로 없는 출처(`strict-origin`)를 보냅니다.
 - **CSS 주입 방지**: 블러 레터박스의 `background-image`에 넣는 이미지 주소는 따옴표·역슬래시·개행을 CSS 이스케이프로 바꿔 `url("…")` 밖으로 빠져나갈 수 없게 합니다.
 - **다운로드 파일명**: 공급자가 준 제목에서 경로 구분자, 예약 문자, 제어 문자, Windows 예약 장치 이름(`CON` 등)을 제거하고 80자로 자릅니다.
 - **타입 안전성**: 저장소·JSON·DOM `<select>` 값처럼 타입이 없는 입력은 `src/utils/typeGuards.ts`의 가드(`isRecord`, `isOneOf`, `pickOption`, `toError`)로 검사한 뒤 사용합니다. `any`와 검사 없는 `as` 단언을 쓰지 않습니다(테스트용 가짜 이미지 요소 하나만 예외).
