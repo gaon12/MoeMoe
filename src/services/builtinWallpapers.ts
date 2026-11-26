@@ -50,22 +50,6 @@ interface BuiltinWallpaper {
  * here.
  */
 const BUILTIN_WALLPAPERS: readonly BuiltinWallpaper[] = [
-  {
-    path: "/wallpapers/seaside-station.webp",
-    title: "Seaside Station at Dusk",
-    width: 1672,
-    height: 941,
-    periods: ["evening"],
-    weathers: ["clear"],
-  },
-  {
-    path: "/wallpapers/starlit-hillside.webp",
-    title: "Starlit Hillside",
-    width: 1672,
-    height: 941,
-    periods: ["night"],
-    weathers: ["clear"],
-  },
   // One painting for every time of day and weather, 2560x1440.
   {
     path: "/wallpapers/dawn-clear.webp",

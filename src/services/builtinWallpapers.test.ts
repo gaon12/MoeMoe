@@ -21,7 +21,7 @@ describe("built-in wallpapers", () => {
     vi.stubGlobal("location", { origin: "http://localhost:5173" });
     const urls = listBuiltinWallpapers().map((image) => image.url);
     expect(urls).toContain(
-      "http://localhost:5173/wallpapers/seaside-station.webp",
+      "http://localhost:5173/wallpapers/evening-clear.webp",
     );
     for (const url of urls) {
       expect(url.startsWith("http://localhost:5173/wallpapers/")).toBe(true);
